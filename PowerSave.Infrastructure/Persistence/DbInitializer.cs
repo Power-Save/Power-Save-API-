@@ -29,14 +29,14 @@ public static class DbInitializer
                 return;
             }
 
-            var filePath = DeviceDataImporter.ResolveDefaultFilePath();
-            if (filePath is null)
+            await using var stream = DeviceDataImporter.OpenDefaultExcelStream(out var sourceDescription);
+            if (stream is null)
             {
-                logger?.LogWarning("Devices Excel dataset '{FileName}' was not found; skipping automatic device catalog seeding.", DeviceDataImporter.DefaultFileName);
+                logger?.LogWarning("Devices Excel dataset '{FileName}' was not found on disk or embedded resources; skipping automatic device catalog seeding.", DeviceDataImporter.DefaultFileName);
                 return;
             }
 
-            var report = await DeviceDataImporter.ImportFromExcelAsync(context, filePath);
+            var report = await DeviceDataImporter.ImportFromStreamAsync(context, stream, sourceDescription);
             logger?.LogInformation(
                 "Devices catalog import completed from '{FilePath}': TotalRows={TotalRows}, CategoriesCreated={CategoriesCreated}, Inserted={Inserted}, SkippedExisting={SkippedExisting}, SkippedDuplicate={SkippedDuplicate}, Invalid={Invalid}, DbTotal={DbTotal}.",
                 report.FilePath,

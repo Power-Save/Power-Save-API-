@@ -37,6 +37,7 @@ public sealed class DeviceImportReport
 public static class DeviceDataImporter
 {
     public const string DefaultFileName = "appliances_cleaned_v500.xlsx";
+    public const string EmbeddedResourceName = "PowerSave.Infrastructure.Data.appliances_cleaned_v500.xlsx";
 
     private static readonly IReadOnlyDictionary<string, (string NameEn, int Order)> CategoryMetadata =
         new Dictionary<string, (string NameEn, int Order)>(StringComparer.Ordinal)
@@ -87,6 +88,26 @@ public static class DeviceDataImporter
         return null;
     }
 
+    public static Stream? OpenDefaultExcelStream(out string sourceDescription)
+    {
+        var filePath = ResolveDefaultFilePath();
+        if (filePath is not null)
+        {
+            sourceDescription = filePath;
+            return File.OpenRead(filePath);
+        }
+
+        var embeddedStream = typeof(DeviceDataImporter).Assembly.GetManifestResourceStream(EmbeddedResourceName);
+        if (embeddedStream is not null)
+        {
+            sourceDescription = $"embedded:{EmbeddedResourceName}";
+            return embeddedStream;
+        }
+
+        sourceDescription = string.Empty;
+        return null;
+    }
+
     public static async Task<DeviceImportReport> ImportFromExcelAsync(
         PowerSaveDbContext context,
         string filePath,
@@ -98,8 +119,21 @@ public static class DeviceDataImporter
             throw new FileNotFoundException($"Devices Excel file not found at '{filePath}'.", filePath);
         }
 
-        var report = new DeviceImportReport { FilePath = filePath };
-        var rows = ReadWorksheetRows(filePath);
+        await using var stream = File.OpenRead(filePath);
+        return await ImportFromStreamAsync(context, stream, filePath, utcNow, cancellationToken);
+    }
+
+    public static async Task<DeviceImportReport> ImportFromStreamAsync(
+        PowerSaveDbContext context,
+        Stream excelStream,
+        string sourceDescription,
+        DateTime? utcNow = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(excelStream);
+
+        var report = new DeviceImportReport { FilePath = sourceDescription };
+        var rows = ReadWorksheetRows(excelStream);
         if (rows.Count <= 1)
         {
             report.TotalDevicesInDatabaseAfterImport = await context.Devices.CountAsync(cancellationToken);
@@ -498,9 +532,9 @@ public static class DeviceDataImporter
         return false;
     }
 
-    private static List<WorksheetRow> ReadWorksheetRows(string filePath)
+    private static List<WorksheetRow> ReadWorksheetRows(Stream excelStream)
     {
-        using var archive = ZipFile.OpenRead(filePath);
+        using var archive = new ZipArchive(excelStream, ZipArchiveMode.Read, leaveOpen: true);
         var sharedStrings = ReadSharedStrings(archive);
         var sheetEntry = ResolveFirstWorksheetEntry(archive);
 

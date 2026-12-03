@@ -2,6 +2,7 @@ using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Power_Save.Middleware;
@@ -136,12 +137,17 @@ using (var scope = app.Services.CreateScope())
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
     try
     {
+        if (context.Database.IsRelational())
+        {
+            await context.Database.MigrateAsync();
+        }
+
         await DbInitializer.SeedPersonalizationCatalogAsync(context);
         await DbInitializer.SeedDevicesCatalogAsync(context, logger);
     }
     catch (Exception ex)
     {
-        logger.LogError(ex, "An error occurred while seeding the catalog data.");
+        logger.LogError(ex, "An error occurred while migrating or seeding the database.");
     }
 }
 

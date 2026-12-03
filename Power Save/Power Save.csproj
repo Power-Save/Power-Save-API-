@@ -23,7 +23,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Content Include="..\appliances_cleaned_v500.xlsx" Link="Data\appliances_cleaned_v500.xlsx" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\appliances_cleaned_v500.xlsx" Link="Data\appliances_cleaned_v500.xlsx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

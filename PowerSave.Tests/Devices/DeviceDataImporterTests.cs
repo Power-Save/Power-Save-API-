@@ -52,6 +52,32 @@ public class DeviceDataImporterTests
     }
 
     [Fact]
+    public async Task ImportFromStream_EmbeddedResource_ImportsAll1334DevicesEvenWithoutDiskFile()
+    {
+        await using var embeddedStream = typeof(DeviceDataImporter).Assembly
+            .GetManifestResourceStream(DeviceDataImporter.EmbeddedResourceName);
+
+        Assert.NotNull(embeddedStream);
+
+        var options = new DbContextOptionsBuilder<PowerSaveDbContext>()
+            .UseInMemoryDatabase(databaseName: Guid.NewGuid().ToString())
+            .Options;
+
+        await using var context = new PowerSaveDbContext(options);
+
+        var report = await DeviceDataImporter.ImportFromStreamAsync(
+            context,
+            embeddedStream!,
+            $"embedded:{DeviceDataImporter.EmbeddedResourceName}");
+
+        Assert.Equal(1334, report.TotalRowsInFile);
+        Assert.Equal(15, report.CategoriesCreated);
+        Assert.Equal(1334, report.InsertedCount);
+        Assert.Equal(0, report.InvalidRowCount);
+        Assert.Equal(1334, report.TotalDevicesInDatabaseAfterImport);
+    }
+
+    [Fact]
     public async Task ImportFromExcel_WithInvalidAndDuplicateRows_ReportsEveryFailedRowClearly()
     {
         var tempXlsx = Path.Combine(Path.GetTempPath(), $"devices_test_{Guid.NewGuid():N}.xlsx");
