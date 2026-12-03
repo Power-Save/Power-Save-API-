@@ -57,6 +57,10 @@ public static class AuthMessages
             AuthErrorCode.ApplianceModelNotFound => "موديل الجهاز المحدد غير موجود.",
             AuthErrorCode.StageAlreadyCompleted => "تم إكمال هذه المرحلة مسبقاً.",
             AuthErrorCode.PersonalizationAlreadyCompleted => "تم إكمال إعداد التخصيص مسبقاً بنجاح.",
+            AuthErrorCode.DeviceNotFound => "الجهاز المطلوب غير موجود.",
+            AuthErrorCode.DuplicateDevice => "يوجد جهاز بنفس رابط المنتج مسجل مسبقاً.",
+            AuthErrorCode.DeviceCategoryNotFound => "فئة الجهاز المحددة غير موجودة.",
+            AuthErrorCode.InvalidDeviceData => "بيانات الجهاز غير صالحة. تأكد من إدخال الاسم والعلامة التجارية وقدرة الواط بشكل صحيح.",
             _ => "حدث خطأ أثناء معالجة الطلب."
         };
     }
@@ -95,6 +99,10 @@ public static class AuthMessages
             AuthErrorCode.PasswordMismatch => "Password and password confirmation do not match.",
             AuthErrorCode.OtpMaxAttemptsExceeded => "Maximum incorrect OTP attempts exceeded (5 attempts). The code has been invalidated, please request a new verification code.",
             AuthErrorCode.UsernameMustContainLetter => "Username must contain at least one English letter.",
+            AuthErrorCode.DeviceNotFound => "The requested device was not found.",
+            AuthErrorCode.DuplicateDevice => "A device with the same product URL already exists.",
+            AuthErrorCode.DeviceCategoryNotFound => "The specified device category was not found.",
+            AuthErrorCode.InvalidDeviceData => "Invalid device data. Ensure brand, product name, and wattage values are valid.",
             _ => "An error occurred while processing the request."
         };
     }

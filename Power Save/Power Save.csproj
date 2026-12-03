@@ -22,5 +22,9 @@
     <ProjectReference Include="..\PowerSave.Infrastructure\PowerSave.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="..\appliances_cleaned_v500.xlsx" Link="Data\appliances_cleaned_v500.xlsx" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
 

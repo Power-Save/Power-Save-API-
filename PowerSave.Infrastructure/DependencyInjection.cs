@@ -31,6 +31,7 @@ public static class DependencyInjection
         services.AddScoped<IPowerSaveDbContext>(sp => sp.GetRequiredService<PowerSaveDbContext>());
         services.AddScoped<IUnitOfWork, UnitOfWork>();
         services.AddScoped(typeof(IRepository<>), typeof(GenericRepository<>));
+        services.AddScoped<IDeviceRepository, DeviceRepository>();
 
         services.AddIdentityCore<ApplicationUser>(options =>
         {

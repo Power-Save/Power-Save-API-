@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
+using System.Threading;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using PowerSave.Domain.Entities;
 using PowerSave.Domain.Enums;
 
@@ -10,6 +12,53 @@ namespace PowerSave.Infrastructure.Persistence;
 
 public static class DbInitializer
 {
+    private static readonly SemaphoreSlim DevicesSeedLock = new(1, 1);
+
+    public static async Task SeedDevicesCatalogAsync(PowerSaveDbContext context, ILogger? logger = null)
+    {
+        if (await context.Devices.AnyAsync())
+        {
+            return;
+        }
+
+        await DevicesSeedLock.WaitAsync();
+        try
+        {
+            if (await context.Devices.AnyAsync())
+            {
+                return;
+            }
+
+            var filePath = DeviceDataImporter.ResolveDefaultFilePath();
+            if (filePath is null)
+            {
+                logger?.LogWarning("Devices Excel dataset '{FileName}' was not found; skipping automatic device catalog seeding.", DeviceDataImporter.DefaultFileName);
+                return;
+            }
+
+            var report = await DeviceDataImporter.ImportFromExcelAsync(context, filePath);
+            logger?.LogInformation(
+                "Devices catalog import completed from '{FilePath}': TotalRows={TotalRows}, CategoriesCreated={CategoriesCreated}, Inserted={Inserted}, SkippedExisting={SkippedExisting}, SkippedDuplicate={SkippedDuplicate}, Invalid={Invalid}, DbTotal={DbTotal}.",
+                report.FilePath,
+                report.TotalRowsInFile,
+                report.CategoriesCreated,
+                report.InsertedCount,
+                report.SkippedExistingCount,
+                report.SkippedDuplicateInFileCount,
+                report.InvalidRowCount,
+                report.TotalDevicesInDatabaseAfterImport);
+
+            foreach (var issue in report.Issues)
+            {
+                logger?.LogWarning("Device import issue at row {RowNumber} ({ProductUrl}): {Reason}", issue.RowNumber, issue.ProductUrl, issue.Reason);
+            }
+        }
+        finally
+        {
+            DevicesSeedLock.Release();
+        }
+    }
+
     public static async Task SeedPersonalizationCatalogAsync(PowerSaveDbContext context)
     {
         if (await context.ApplianceCategories.AnyAsync())

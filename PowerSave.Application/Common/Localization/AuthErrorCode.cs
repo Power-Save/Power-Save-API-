@@ -50,5 +50,9 @@ public enum AuthErrorCode
     StageAlreadyCompleted = 45,
     PersonalizationAlreadyCompleted = 46,
     PasswordTooLong = 47,
-    UnsupportedPasswordCharacters = 48
+    UnsupportedPasswordCharacters = 48,
+    DeviceNotFound = 49,
+    DuplicateDevice = 50,
+    DeviceCategoryNotFound = 51,
+    InvalidDeviceData = 52
 }

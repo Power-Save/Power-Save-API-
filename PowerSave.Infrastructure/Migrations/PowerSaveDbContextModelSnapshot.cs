@@ -351,6 +351,148 @@ namespace PowerSave.Infrastructure.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("PowerSave.Domain.Entities.Device", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Brand")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("CapacityUnit")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<double?>("CapacityValue")
+                        .HasColumnType("float");
+
+                    b.Property<Guid>("CategoryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DisplayTechnology")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<double>("DutyCycle")
+                        .HasColumnType("float");
+
+                    b.Property<double>("EffectiveWatts")
+                        .HasColumnType("float");
+
+                    b.Property<string>("EnergyClass")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool?>("HasBuiltinReceiver")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsInverter")
+                        .HasColumnType("bit");
+
+                    b.Property<bool?>("IsSmart")
+                        .HasColumnType("bit");
+
+                    b.Property<double>("KwhPerHour")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Model")
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("PowerSource")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ProductNameOriginal")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("ProductUrl")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<double>("RatedWatts")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Resolution")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<double?>("ScreenSizeInch")
+                        .HasColumnType("float");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("WattsSource")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Brand");
+
+                    b.HasIndex("CategoryId");
+
+                    b.HasIndex("Model");
+
+                    b.HasIndex("ProductUrl")
+                        .IsUnique();
+
+                    b.HasIndex("Brand", "Model");
+
+                    b.ToTable("Devices", (string)null);
+                });
+
+            modelBuilder.Entity("PowerSave.Domain.Entities.DeviceCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("NameAr")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisplayOrder");
+
+                    b.HasIndex("NameAr")
+                        .IsUnique();
+
+                    b.ToTable("DeviceCategories", (string)null);
+                });
+
             modelBuilder.Entity("PowerSave.Domain.Entities.HouseholdProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -814,6 +956,17 @@ namespace PowerSave.Infrastructure.Migrations
                     b.Navigation("ApplianceCatalog");
                 });
 
+            modelBuilder.Entity("PowerSave.Domain.Entities.Device", b =>
+                {
+                    b.HasOne("PowerSave.Domain.Entities.DeviceCategory", "Category")
+                        .WithMany("Devices")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("PowerSave.Domain.Entities.HouseholdProfile", b =>
                 {
                     b.HasOne("PowerSave.Domain.Entities.ApplicationUser", "User")
@@ -951,6 +1104,11 @@ namespace PowerSave.Infrastructure.Migrations
                     b.Navigation("OtpRateLimit");
 
                     b.Navigation("OtpRecords");
+                });
+
+            modelBuilder.Entity("PowerSave.Domain.Entities.DeviceCategory", b =>
+                {
+                    b.Navigation("Devices");
                 });
 #pragma warning restore 612, 618
         }

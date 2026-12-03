@@ -20,6 +20,8 @@ public interface IPowerSaveDbContext
     DbSet<UserAppliance> UserAppliances { get; }
     DbSet<MeterSetup> MeterSetups { get; }
     DbSet<SavingTarget> SavingTargets { get; }
+    DbSet<DeviceCategory> DeviceCategories { get; }
+    DbSet<Device> Devices { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);

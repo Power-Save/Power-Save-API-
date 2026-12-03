@@ -27,6 +27,7 @@ public static class DependencyInjection
         services.AddScoped<IApplianceModelService, ApplianceModelService>();
         services.AddScoped<IMeterSetupService, MeterSetupService>();
         services.AddScoped<ISavingTargetService, SavingTargetService>();
+        services.AddScoped<IDeviceService, DeviceService>();
 
         return services;
     }
