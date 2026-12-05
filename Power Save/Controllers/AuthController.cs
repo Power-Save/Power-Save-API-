@@ -119,8 +119,9 @@ public class AuthController : ControllerBase
 
     [HttpGet("dev-otp")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public IActionResult GetLatestDevOtp([FromQuery] string phoneNumber, [FromServices] IConfiguration config)
+    public IActionResult GetLatestDevOtp([FromQuery] string? phoneNumber, [FromServices] IConfiguration config)
     {
         var provider = config.GetValue<string>("SmsProvider:Provider");
         if (provider != "Dev")
@@ -128,7 +129,16 @@ public class AuthController : ControllerBase
             return NotFound(ApiResponse.Fail("هذه الميزة متاحة فقط في وضع الاختبار.", "DEV_ONLY"));
         }
 
+        if (string.IsNullOrWhiteSpace(phoneNumber) || phoneNumber.Trim().Length > 30)
+        {
+            return BadRequest(ApiResponse.Fail("رقم الهاتف مطلوب ويجب ألا يتجاوز 30 حرفاً.", "VALIDATION_ERROR"));
+        }
+
         var normalized = phoneNumber.Trim().Replace(" ", "").Replace("-", "");
+        if (normalized.Length == 0)
+        {
+            return BadRequest(ApiResponse.Fail("رقم الهاتف غير صالح.", "VALIDATION_ERROR"));
+        }
         var lastMsg = PowerSave.Infrastructure.Sms.DevSmsSender.SentMessages
             .Where(m => m.PhoneNumber.Contains(normalized) || normalized.Contains(m.PhoneNumber))
             .OrderByDescending(m => m.TimestampUtc)
