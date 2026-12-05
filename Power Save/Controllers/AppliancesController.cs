@@ -130,9 +130,15 @@ public class AppliancesController : ControllerBase
     [HttpGet("models/search")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ApplianceModelResponseDto>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> SearchModels([FromQuery] string q)
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> SearchModels([FromQuery] string? q)
     {
-        var result = await _modelService.SearchModelsAsync(q);
+        var result = await _modelService.SearchModelsAsync(q ?? string.Empty);
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
+        }
+
         return Ok(ApiResponse<IReadOnlyList<ApplianceModelResponseDto>>.Ok(result.Data!));
     }
 

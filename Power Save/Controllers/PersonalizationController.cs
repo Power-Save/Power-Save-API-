@@ -68,10 +68,15 @@ public class PersonalizationController : ControllerBase
 
     [HttpPost("skip-stage")]
     [ProducesResponseType(typeof(ApiResponse<PersonalizationStatusDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SkipStage([FromBody] SkipStageRequestDto request)
     {
         var userId = GetAuthenticatedUserId();
         var result = await _personalizationService.SkipStageAsync(userId, request.Stage);
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
+        }
         return Ok(ApiResponse<PersonalizationStatusDto>.Ok(result.Data!, result.Message));
     }
 
