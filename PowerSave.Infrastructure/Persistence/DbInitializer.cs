@@ -3,7 +3,9 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using System.Threading;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging;
 using PowerSave.Domain.Entities;
 using PowerSave.Domain.Enums;
@@ -12,7 +14,60 @@ namespace PowerSave.Infrastructure.Persistence;
 
 public static class DbInitializer
 {
+    public const string AdminRoleName = "Admin";
     private static readonly SemaphoreSlim DevicesSeedLock = new(1, 1);
+
+    public static async Task SeedRolesAndAdminAsync(
+        RoleManager<IdentityRole<Guid>> roleManager,
+        UserManager<ApplicationUser> userManager,
+        IConfiguration? configuration = null,
+        ILogger? logger = null)
+    {
+        if (!await roleManager.RoleExistsAsync(AdminRoleName))
+        {
+            await roleManager.CreateAsync(new IdentityRole<Guid>(AdminRoleName));
+        }
+
+        var adminUsername = configuration?["AdminSeed:Username"];
+        var adminPhone = configuration?["AdminSeed:PhoneNumber"];
+        var adminPassword = configuration?["AdminSeed:Password"];
+
+        if (string.IsNullOrWhiteSpace(adminUsername)
+            || string.IsNullOrWhiteSpace(adminPhone)
+            || string.IsNullOrWhiteSpace(adminPassword))
+        {
+            return;
+        }
+
+        var existingAdmin = await userManager.FindByNameAsync(adminUsername.Trim());
+        if (existingAdmin is null)
+        {
+            var adminUser = new ApplicationUser
+            {
+                Id = Guid.NewGuid(),
+                UserName = adminUsername.Trim(),
+                PhoneNumber = adminPhone.Trim(),
+                PhoneNumberConfirmed = true,
+                IsActive = true,
+                CreatedAtUtc = DateTime.UtcNow,
+                SecurityStamp = Guid.NewGuid().ToString()
+            };
+
+            var createResult = await userManager.CreateAsync(adminUser, adminPassword);
+            if (!createResult.Succeeded)
+            {
+                logger?.LogWarning("Failed to seed Admin user: {Errors}", string.Join(", ", createResult.Errors.Select(e => e.Description)));
+                return;
+            }
+
+            existingAdmin = adminUser;
+        }
+
+        if (!await userManager.IsInRoleAsync(existingAdmin, AdminRoleName))
+        {
+            await userManager.AddToRoleAsync(existingAdmin, AdminRoleName);
+        }
+    }
 
     public static async Task SeedDevicesCatalogAsync(PowerSaveDbContext context, ILogger? logger = null)
     {

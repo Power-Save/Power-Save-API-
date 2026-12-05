@@ -27,6 +27,11 @@ public class SavingTargetService : ISavingTargetService
 
     public async Task<Result<SavingTargetDto>> SaveSavingTargetAsync(Guid userId, SavingTargetDto dto, CancellationToken cancellationToken = default)
     {
+        if (dto is null)
+        {
+            return Result<SavingTargetDto>.Failure(AuthErrorCode.InvalidSavingPercentage, 400);
+        }
+
         if (dto.SavingPercentage.HasValue && !AllowedPercentages.Contains(dto.SavingPercentage.Value))
         {
             return Result<SavingTargetDto>.Failure(AuthErrorCode.InvalidSavingPercentage, 400);

@@ -1,0 +1,23 @@
+{
+  "Logging": {
+    "LogLevel": {
+      "Default": "Information",
+      "Microsoft.AspNetCore": "Warning"
+    }
+  },
+  "Jwt": {
+    "SecretKey": "REPLACE_WITH_YOUR_LOCAL_DEV_SECRET_AT_LEAST_32_BYTES"
+  },
+  "SmsProvider": {
+    "Provider": "Dev"
+  },
+  "Swagger": {
+    "Enabled": true
+  },
+  "Cors": {
+    "AllowedOrigins": [
+      "http://localhost:3000",
+      "http://localhost:5173"
+    ]
+  }
+}

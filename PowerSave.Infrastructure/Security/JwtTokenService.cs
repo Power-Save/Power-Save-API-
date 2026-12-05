@@ -19,7 +19,7 @@ public class JwtTokenService : ITokenService
 
     public int ExpirationSeconds => _options.ExpirationMinutes * 60;
 
-    public string GenerateToken(ApplicationUser user)
+    public string GenerateToken(ApplicationUser user, IEnumerable<string>? roles = null)
     {
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SecretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
@@ -35,6 +35,14 @@ public class JwtTokenService : ITokenService
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),
             new("AspNet.Identity.SecurityStamp", user.SecurityStamp ?? string.Empty)
         };
+
+        if (roles is not null)
+        {
+            foreach (var role in roles.Where(r => !string.IsNullOrWhiteSpace(r)).Distinct(StringComparer.OrdinalIgnoreCase))
+            {
+                claims.Add(new Claim(ClaimTypes.Role, role));
+            }
+        }
 
         var tokenDescriptor = new SecurityTokenDescriptor
         {

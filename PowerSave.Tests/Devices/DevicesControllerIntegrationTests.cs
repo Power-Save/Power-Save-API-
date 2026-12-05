@@ -8,8 +8,12 @@ using System.Net.Http.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using PowerSave.Application.DTOs;
+using PowerSave.Domain.Entities;
+using PowerSave.Infrastructure.Persistence;
 using PowerSave.Infrastructure.Sms;
 using Xunit;
 
@@ -109,10 +113,27 @@ public class DevicesControllerIntegrationTests : IClassFixture<WebApplicationFac
     }
 
     [Fact]
+    public async Task WriteEndpoints_WithRegularUserJwtToken_Return403Forbidden()
+    {
+        var client = _factory.CreateClient();
+        var token = await RegisterAndAuthenticateAsync(client, isAdmin: false);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+        var postResp = await client.PostAsJsonAsync("/api/devices", new CreateDeviceRequestDto());
+        Assert.Equal(HttpStatusCode.Forbidden, postResp.StatusCode);
+
+        var putResp = await client.PutAsJsonAsync($"/api/devices/{Guid.NewGuid()}", new UpdateDeviceRequestDto());
+        Assert.Equal(HttpStatusCode.Forbidden, putResp.StatusCode);
+
+        var deleteResp = await client.DeleteAsync($"/api/devices/{Guid.NewGuid()}");
+        Assert.Equal(HttpStatusCode.Forbidden, deleteResp.StatusCode);
+    }
+
+    [Fact]
     public async Task FullCrudLifecycle_Create_Get_Update_Duplicate_Invalid_Delete_WorksEndToEnd()
     {
         var client = _factory.CreateClient();
-        var token = await RegisterAndAuthenticateAsync(client);
+        var token = await RegisterAndAuthenticateAsync(client, isAdmin: true);
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         var categories = await client.GetFromJsonAsync<ApiResponse<List<DeviceCategoryResponseDto>>>("/api/devices/categories");
@@ -200,7 +221,7 @@ public class DevicesControllerIntegrationTests : IClassFixture<WebApplicationFac
         }
     }
 
-    private static async Task<string> RegisterAndAuthenticateAsync(HttpClient client)
+    private async Task<string> RegisterAndAuthenticateAsync(HttpClient client, bool isAdmin = false)
     {
         var randomDigits = Random.Shared.Next(10000000, 99999999).ToString();
         var phone = $"010{randomDigits}";
@@ -227,6 +248,22 @@ public class DevicesControllerIntegrationTests : IClassFixture<WebApplicationFac
             OtpCode = otpCode
         });
         Assert.Equal(HttpStatusCode.OK, verifyResp.StatusCode);
+
+        if (isAdmin)
+        {
+            using var scope = _factory.Services.CreateScope();
+            var userManager = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var roleManager = scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+
+            if (!await roleManager.RoleExistsAsync(DbInitializer.AdminRoleName))
+            {
+                await roleManager.CreateAsync(new IdentityRole<Guid>(DbInitializer.AdminRoleName));
+            }
+
+            var user = await userManager.FindByNameAsync(username);
+            Assert.NotNull(user);
+            await userManager.AddToRoleAsync(user!, DbInitializer.AdminRoleName);
+        }
 
         var loginResp = await client.PostAsJsonAsync("/api/auth/login", new LoginRequestDto
         {
