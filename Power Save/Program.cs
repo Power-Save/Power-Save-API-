@@ -1,12 +1,15 @@
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using Power_Save.Middleware;
 using PowerSave.Application;
+using PowerSave.Application.Common.Localization;
 using PowerSave.Application.DTOs;
 using PowerSave.Infrastructure;
 using PowerSave.Infrastructure.Persistence;
@@ -17,7 +20,16 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var message = Power_Save.Program.BuildValidationErrorMessage(context.ModelState);
+            var response = ApiResponse.Fail(message, "VALIDATION_ERROR");
+            return new BadRequestObjectResult(response);
+        };
+    });
 
 // إعداد CORS للسماح لتطبيقات الموبايل والفرونت إند بالاتصال بالـ API
 builder.Services.AddCors(options =>
@@ -176,5 +188,32 @@ app.Run();
 
 namespace Power_Save
 {
-    public partial class Program { }
+    public partial class Program
+    {
+        public static string BuildValidationErrorMessage(ModelStateDictionary modelState)
+        {
+            const string defaultMessage = "بيانات الطلب غير صالحة. يرجى التحقق من القيم المدخلة.";
+
+            var firstError = modelState.Values
+                .SelectMany(v => v.Errors)
+                .FirstOrDefault();
+
+            if (firstError is null || firstError.Exception is not null || string.IsNullOrWhiteSpace(firstError.ErrorMessage))
+            {
+                return defaultMessage;
+            }
+
+            var errorMessage = firstError.ErrorMessage.Trim();
+
+            if (errorMessage.Equals("A non-empty request body is required.", StringComparison.OrdinalIgnoreCase)
+                || (errorMessage.StartsWith("The ", StringComparison.Ordinal)
+                    && errorMessage.EndsWith(" field is required.", StringComparison.Ordinal)))
+            {
+                return AuthMessages.GetArabicMessage(AuthErrorCode.RequiredFieldMissing);
+            }
+
+            bool containsArabic = errorMessage.Any(ch => ch >= '\u0600' && ch <= '\u06FF');
+            return containsArabic ? errorMessage : defaultMessage;
+        }
+    }
 }
