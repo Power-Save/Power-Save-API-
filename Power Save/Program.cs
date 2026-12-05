@@ -14,19 +14,54 @@ using PowerSave.Infrastructure.Security;
 
 var builder = WebApplication.CreateBuilder(args);
 
+const string legacyCommittedJwtKey = "PowerSave_Super_Secure_Secret_Key_For_Authentication_2026_Minimum_32_Characters!";
+const string devOnlyFallbackJwtKey = "Dev_Only_PowerSave_Jwt_Key_Do_Not_Use_In_Production_2026!";
+
+if (builder.Environment.IsDevelopment())
+{
+    var devOverrides = new Dictionary<string, string?>();
+
+    if (string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SecretKey"]))
+    {
+        devOverrides["Jwt:SecretKey"] = devOnlyFallbackJwtKey;
+    }
+
+    if (string.IsNullOrWhiteSpace(builder.Configuration["SmsProvider:ApiKey"])
+        && string.IsNullOrWhiteSpace(builder.Configuration["SmsProvider:ApiUrl"]))
+    {
+        devOverrides["SmsProvider:Provider"] = "Dev";
+    }
+
+    if (devOverrides.Count > 0)
+    {
+        builder.Configuration.AddInMemoryCollection(devOverrides);
+    }
+}
+
 builder.Services.AddApplicationServices();
 builder.Services.AddInfrastructureServices(builder.Configuration);
 
 builder.Services.AddControllers();
 
-// إعداد CORS للسماح لتطبيقات الموبايل والفرونت إند بالاتصال بالـ API
+var allowedCorsOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? Array.Empty<string>();
+const string corsPolicyName = "AppCorsPolicy";
+
 builder.Services.AddCors(options =>
 {
-    options.AddPolicy("AllowAll", policy =>
+    options.AddPolicy(corsPolicyName, policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        if (builder.Environment.IsDevelopment() && allowedCorsOrigins.Length == 0)
+        {
+            policy.AllowAnyOrigin()
+                  .AllowAnyMethod()
+                  .AllowAnyHeader();
+        }
+        else if (allowedCorsOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedCorsOrigins)
+                  .AllowAnyMethod()
+                  .AllowAnyHeader();
+        }
     });
 });
 
@@ -71,7 +106,18 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var jwtOptions = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>() ?? new JwtOptions();
-var secretKey = Encoding.UTF8.GetBytes(jwtOptions.SecretKey);
+var secretKey = Encoding.UTF8.GetBytes(jwtOptions.SecretKey ?? string.Empty);
+
+if (!builder.Environment.IsDevelopment())
+{
+    if (secretKey.Length < 32
+        || string.Equals(jwtOptions.SecretKey, legacyCommittedJwtKey, StringComparison.Ordinal)
+        || string.Equals(jwtOptions.SecretKey, devOnlyFallbackJwtKey, StringComparison.Ordinal))
+    {
+        throw new InvalidOperationException(
+            "Jwt:SecretKey must be configured with a unique secret of at least 32 bytes in non-Development environments.");
+    }
+}
 
 builder.Services.AddAuthentication(options =>
 {
@@ -80,7 +126,7 @@ builder.Services.AddAuthentication(options =>
 })
 .AddJwtBearer(options =>
 {
-    options.RequireHttpsMetadata = false;
+    options.RequireHttpsMetadata = !builder.Environment.IsDevelopment();
     options.SaveToken = true;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -153,22 +199,37 @@ using (var scope = app.Services.CreateScope())
 
 app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
 
-// تفعيل Swagger ليعمل دائماً (محلياً وعلى السيرفر) لتجربة الـ APIs مباشرة
-app.UseSwagger();
-app.UseSwaggerUI(c =>
+var swaggerEnabled = app.Environment.IsDevelopment()
+    || builder.Configuration.GetValue<bool>("Swagger:Enabled");
+
+if (swaggerEnabled)
 {
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "PowerSave Authentication API v1");
-    c.RoutePrefix = "swagger";
-});
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "PowerSave Authentication API v1");
+        c.RoutePrefix = "swagger";
+    });
+}
+else
+{
+    app.UseHsts();
+}
 
 app.UseHttpsRedirection();
-app.UseCors("AllowAll");
+app.UseCors(corsPolicyName);
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
-// تحويل الرابط الرئيسي مباشرة إلى صفحة الـ Swagger لسهولة التجربة
-app.MapGet("/", () => Results.Redirect("/swagger"));
+if (swaggerEnabled)
+{
+    app.MapGet("/", () => Results.Redirect("/swagger"));
+}
+else
+{
+    app.MapGet("/", () => Results.Ok(new { status = "ok", service = "PowerSave API" }));
+}
 
 app.MapControllers();
 
