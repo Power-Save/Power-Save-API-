@@ -30,9 +30,27 @@ builder.Services.AddCors(options =>
     });
 });
 
+var registerPermitLimit = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:RegisterPermitLimit")
+    ?? (builder.Environment.IsDevelopment() ? 100 : 5));
+var registerWindowSeconds = Math.Max(1, builder.Configuration.GetValue<int?>("RateLimiting:RegisterWindowSeconds") ?? 60);
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("RegisterPolicy", httpContext =>
+    {
+        var clientIp = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown-client";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: clientIp,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = registerPermitLimit,
+                Window = TimeSpan.FromSeconds(registerWindowSeconds),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0
+            });
+    });
 
     options.AddPolicy("OtpPolicy", httpContext =>
     {
