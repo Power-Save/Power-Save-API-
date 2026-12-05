@@ -151,6 +151,7 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
 
 // تفعيل Swagger ليعمل دائماً (محلياً وعلى السيرفر) لتجربة الـ APIs مباشرة
