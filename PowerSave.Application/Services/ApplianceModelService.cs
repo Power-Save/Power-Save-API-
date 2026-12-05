@@ -15,6 +15,9 @@ namespace PowerSave.Application.Services;
 
 public class ApplianceModelService : IApplianceModelService
 {
+    private const int MaxSearchQueryLength = 100;
+    private const double MaxWattage = 100_000;
+
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
@@ -72,7 +75,16 @@ public class ApplianceModelService : IApplianceModelService
             return Result<IReadOnlyList<ApplianceModelResponseDto>>.Success(new List<ApplianceModelResponseDto>());
         }
 
-        string q = query.Trim().ToLower();
+        string trimmed = query.Trim();
+        if (trimmed.Length > MaxSearchQueryLength)
+        {
+            return Result<IReadOnlyList<ApplianceModelResponseDto>>.Failure(
+                AuthErrorCode.InvalidDeviceData,
+                400,
+                $"نص البحث يجب ألا يتجاوز {MaxSearchQueryLength} حرف.");
+        }
+
+        string q = trimmed.ToLower();
         var models = await _unitOfWork.Repository<ApplianceModel>()
             .FindAsync(m => m.Brand.ToLower().Contains(q) || m.ModelNameOrNumber.ToLower().Contains(q), cancellationToken);
 
@@ -95,6 +107,25 @@ public class ApplianceModelService : IApplianceModelService
         SaveApplianceModelsRequestDto request,
         CancellationToken cancellationToken = default)
     {
+        if (request?.ModelSelections is null)
+        {
+            return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(AuthErrorCode.InvalidDeviceData, 400, "بيانات الموديلات مطلوبة.");
+        }
+
+        foreach (var selection in request.ModelSelections)
+        {
+            if (selection is null)
+            {
+                return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(AuthErrorCode.InvalidDeviceData, 400, "بيانات الموديل غير صالحة.");
+            }
+
+            if (selection.CustomWattage.HasValue
+                && (!double.IsFinite(selection.CustomWattage.Value) || selection.CustomWattage.Value <= 0 || selection.CustomWattage.Value > MaxWattage))
+            {
+                return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(AuthErrorCode.InvalidWattage, 400);
+            }
+        }
+
         var userApplianceRepo = _unitOfWork.Repository<UserAppliance>();
         var modelRepo = _unitOfWork.Repository<ApplianceModel>();
         var catalogRepo = _unitOfWork.Repository<ApplianceCatalog>();

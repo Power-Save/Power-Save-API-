@@ -15,6 +15,11 @@ namespace PowerSave.Application.Services;
 
 public class ApplianceService : IApplianceService
 {
+    private const int MaxCustomNameLength = 200;
+    private const int MaxRoomLocationLength = 150;
+    private const int MaxSelectionsPerRequest = 100;
+    private const double MaxWattage = 100_000;
+
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOperatingHoursCalculator _hoursCalculator;
     private readonly IDateTimeProvider _dateTimeProvider;
@@ -139,9 +144,14 @@ public class ApplianceService : IApplianceService
         SaveAppliancesRequestDto request,
         CancellationToken cancellationToken = default)
     {
-        if (request.Selections == null || request.Selections.Count == 0)
+        if (request?.Selections == null || request.Selections.Count == 0)
         {
             return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(AuthErrorCode.InvalidApplianceQuantity, 400, "يجب تحديد جهاز واحد على الأقل أو تخطي المرحلة.");
+        }
+
+        if (request.Selections.Count > MaxSelectionsPerRequest)
+        {
+            return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(AuthErrorCode.InvalidApplianceQuantity, 400, $"الحد الأقصى لعدد الاختيارات في الطلب الواحد هو {MaxSelectionsPerRequest}.");
         }
 
         var household = await _unitOfWork.Repository<HouseholdProfile>().FirstOrDefaultAsync(h => h.UserId == userId, cancellationToken);
@@ -160,7 +170,7 @@ public class ApplianceService : IApplianceService
 
         foreach (var item in request.Selections)
         {
-            if (item.Quantity <= 0 || item.Quantity > 50)
+            if (item == null || item.Quantity <= 0 || item.Quantity > 50)
             {
                 return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(AuthErrorCode.InvalidApplianceQuantity, 400);
             }
@@ -177,18 +187,18 @@ public class ApplianceService : IApplianceService
                 }
                 category = await categoryRepo.GetByIdAsync(catalog.CategoryId, cancellationToken);
             }
-            else
-            {
-                if (string.IsNullOrWhiteSpace(item.CustomName))
-                {
-                    return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(AuthErrorCode.EmptyCustomApplianceName, 400);
-                }
-            }
 
-            double wattage = item.CustomWattage ?? (catalog?.DefaultWattage ?? 100);
-            if (wattage <= 0)
+            if (!TryNormalizeAndValidateFields(
+                    item,
+                    requireCustomName: !item.ApplianceCatalogId.HasValue,
+                    defaultWattage: catalog?.DefaultWattage ?? 100,
+                    out var customName,
+                    out var roomLocation,
+                    out var wattage,
+                    out var errorCode,
+                    out var errorMessage))
             {
-                return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(AuthErrorCode.InvalidWattage, 400);
+                return Result<IReadOnlyList<UserApplianceResponseDto>>.Failure(errorCode, 400, errorMessage);
             }
 
             double defaultDailyHours = catalog?.DefaultDailyHours ?? 4.0;
@@ -208,14 +218,14 @@ public class ApplianceService : IApplianceService
                     Id = Guid.NewGuid(),
                     UserId = userId,
                     ApplianceCatalogId = item.ApplianceCatalogId,
-                    CustomName = item.CustomName,
+                    CustomName = customName,
                     ApplianceModelId = null,
                     IsModelUnknown = false,
                     IsModelSkipped = false,
                     Wattage = wattage,
                     IsWattageEstimated = true,
                     DailyOperatingHours = suggestedHours,
-                    RoomLocation = item.RoomLocation,
+                    RoomLocation = roomLocation,
                     SequenceNumber = globalSequence++,
                     CreatedAtUtc = now,
                     LastUpdatedAtUtc = now
@@ -237,15 +247,22 @@ public class ApplianceService : IApplianceService
         ApplianceSelectionItemDto customAppliance,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(customAppliance.CustomName))
+        if (customAppliance is null)
         {
             return Result<UserApplianceResponseDto>.Failure(AuthErrorCode.EmptyCustomApplianceName, 400);
         }
 
-        double wattage = customAppliance.CustomWattage ?? 150;
-        if (wattage <= 0)
+        if (!TryNormalizeAndValidateFields(
+                customAppliance,
+                requireCustomName: true,
+                defaultWattage: 150,
+                out var customName,
+                out var roomLocation,
+                out var wattage,
+                out var errorCode,
+                out var errorMessage))
         {
-            return Result<UserApplianceResponseDto>.Failure(AuthErrorCode.InvalidWattage, 400);
+            return Result<UserApplianceResponseDto>.Failure(errorCode, 400, errorMessage);
         }
 
         var userApplianceRepo = _unitOfWork.Repository<UserAppliance>();
@@ -257,14 +274,14 @@ public class ApplianceService : IApplianceService
             Id = Guid.NewGuid(),
             UserId = userId,
             ApplianceCatalogId = null,
-            CustomName = customAppliance.CustomName.Trim(),
+            CustomName = customName!,
             ApplianceModelId = null,
             IsModelUnknown = false,
             IsModelSkipped = false,
             Wattage = wattage,
             IsWattageEstimated = true,
             DailyOperatingHours = 4.0,
-            RoomLocation = customAppliance.RoomLocation,
+            RoomLocation = roomLocation,
             SequenceNumber = count + 1,
             CreatedAtUtc = now,
             LastUpdatedAtUtc = now
@@ -285,6 +302,51 @@ public class ApplianceService : IApplianceService
             RoomLocation = entity.RoomLocation,
             SequenceNumber = entity.SequenceNumber
         }, 201, "تم إضافة الجهاز المخصص بنجاح.");
+    }
+
+    private static bool TryNormalizeAndValidateFields(
+        ApplianceSelectionItemDto item,
+        bool requireCustomName,
+        double defaultWattage,
+        out string? customName,
+        out string? roomLocation,
+        out double wattage,
+        out AuthErrorCode errorCode,
+        out string? errorMessage)
+    {
+        customName = string.IsNullOrWhiteSpace(item.CustomName) ? null : item.CustomName.Trim();
+        roomLocation = string.IsNullOrWhiteSpace(item.RoomLocation) ? null : item.RoomLocation.Trim();
+        wattage = item.CustomWattage ?? defaultWattage;
+        errorCode = AuthErrorCode.None;
+        errorMessage = null;
+
+        if (requireCustomName && customName is null)
+        {
+            errorCode = AuthErrorCode.EmptyCustomApplianceName;
+            return false;
+        }
+
+        if (customName is not null && customName.Length > MaxCustomNameLength)
+        {
+            errorCode = AuthErrorCode.InvalidDeviceData;
+            errorMessage = $"اسم الجهاز المخصص يجب ألا يتجاوز {MaxCustomNameLength} حرف.";
+            return false;
+        }
+
+        if (roomLocation is not null && roomLocation.Length > MaxRoomLocationLength)
+        {
+            errorCode = AuthErrorCode.InvalidDeviceData;
+            errorMessage = $"موقع الغرفة يجب ألا يتجاوز {MaxRoomLocationLength} حرفاً.";
+            return false;
+        }
+
+        if (!double.IsFinite(wattage) || wattage <= 0 || wattage > MaxWattage)
+        {
+            errorCode = AuthErrorCode.InvalidWattage;
+            return false;
+        }
+
+        return true;
     }
 
     public async Task<Result<bool>> RemoveUserApplianceAsync(Guid userId, Guid userApplianceId, CancellationToken cancellationToken = default)

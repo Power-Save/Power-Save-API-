@@ -157,6 +157,11 @@ public class PersonalizationService : IPersonalizationService
 
     public async Task<Result<PersonalizationStatusDto>> SkipStageAsync(Guid userId, PersonalizationStage stage, CancellationToken cancellationToken = default)
     {
+        if (!Enum.IsDefined(stage))
+        {
+            return Result<PersonalizationStatusDto>.Failure(AuthErrorCode.GeneralError, 400, "المرحلة المحددة غير صالحة.");
+        }
+
         var progressRepo = _unitOfWork.Repository<PersonalizationProgress>();
         var progress = await progressRepo.FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
         var now = _dateTimeProvider.UtcNow;

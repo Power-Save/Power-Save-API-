@@ -26,6 +26,16 @@ public class MeterSetupService : IMeterSetupService
 
     public async Task<Result<MeterSetupDto>> SaveMeterSetupAsync(Guid userId, MeterSetupDto dto, CancellationToken cancellationToken = default)
     {
+        if (dto is null)
+        {
+            return Result<MeterSetupDto>.Failure(AuthErrorCode.GeneralError, 400, "بيانات العداد مطلوبة.");
+        }
+
+        if (!Enum.IsDefined(dto.MeterType))
+        {
+            return Result<MeterSetupDto>.Failure(AuthErrorCode.GeneralError, 400, "نوع العداد المحدد غير صالح.");
+        }
+
         var now = _dateTimeProvider.UtcNow;
 
         if (dto.BillPaymentDay < 1 || dto.BillPaymentDay > 31)

@@ -15,6 +15,9 @@ namespace PowerSave.Application.Services;
 
 public class HouseholdProfileService : IHouseholdProfileService
 {
+    private const int MaxLifestyleTextLength = 200;
+    private const int MaxHomeTimeSlotsCount = 20;
+
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
 
@@ -26,9 +29,34 @@ public class HouseholdProfileService : IHouseholdProfileService
 
     public async Task<Result<HouseholdProfileDto>> SaveHouseholdProfileAsync(Guid userId, HouseholdProfileDto dto, CancellationToken cancellationToken = default)
     {
+        if (dto is null)
+        {
+            return Result<HouseholdProfileDto>.Failure(AuthErrorCode.GeneralError, 400, "بيانات المنزل مطلوبة.");
+        }
+
+        if (dto.HouseholdSize.HasValue && !Enum.IsDefined(dto.HouseholdSize.Value))
+        {
+            return Result<HouseholdProfileDto>.Failure(AuthErrorCode.InvalidHouseholdSize, 400);
+        }
+
+        if (dto.HomeType.HasValue && !Enum.IsDefined(dto.HomeType.Value))
+        {
+            return Result<HouseholdProfileDto>.Failure(AuthErrorCode.InvalidHomeType, 400);
+        }
+
+        if (dto.HomeArea.HasValue && !Enum.IsDefined(dto.HomeArea.Value))
+        {
+            return Result<HouseholdProfileDto>.Failure(AuthErrorCode.InvalidHomeArea, 400);
+        }
+
         if (dto.NumberOfRooms.HasValue && (dto.NumberOfRooms.Value < 1 || dto.NumberOfRooms.Value > 20))
         {
             return Result<HouseholdProfileDto>.Failure(AuthErrorCode.InvalidNumberOfRooms, 400);
+        }
+
+        if (dto.DaytimePresence.HasValue && !Enum.IsDefined(dto.DaytimePresence.Value))
+        {
+            return Result<HouseholdProfileDto>.Failure(AuthErrorCode.InvalidDaytimePresence, 400);
         }
 
         var repo = _unitOfWork.Repository<HouseholdProfile>();
@@ -100,13 +128,53 @@ public class HouseholdProfileService : IHouseholdProfileService
 
     public async Task<Result<LifestyleProfileDto>> SaveLifestyleProfileAsync(Guid userId, LifestyleProfileDto dto, CancellationToken cancellationToken = default)
     {
+        if (dto is null)
+        {
+            return Result<LifestyleProfileDto>.Failure(AuthErrorCode.InvalidLifestyleData, 400);
+        }
+
+        string? dailyRoutine = string.IsNullOrWhiteSpace(dto.DailyRoutine) ? null : dto.DailyRoutine.Trim();
+        string? weekendRoutine = string.IsNullOrWhiteSpace(dto.WeekendRoutine) ? null : dto.WeekendRoutine.Trim();
+
+        if ((dailyRoutine is not null && dailyRoutine.Length > MaxLifestyleTextLength)
+            || (weekendRoutine is not null && weekendRoutine.Length > MaxLifestyleTextLength))
+        {
+            return Result<LifestyleProfileDto>.Failure(
+                AuthErrorCode.InvalidLifestyleData,
+                400,
+                $"بيانات نمط الحياة يجب ألا تتجاوز {MaxLifestyleTextLength} حرف.");
+        }
+
+        string? slotsCsv = null;
+        if (dto.HomeTimeSlots != null && dto.HomeTimeSlots.Count > 0)
+        {
+            var cleanedSlots = dto.HomeTimeSlots
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
+            if (cleanedSlots.Count > MaxHomeTimeSlotsCount)
+            {
+                return Result<LifestyleProfileDto>.Failure(AuthErrorCode.InvalidLifestyleData, 400);
+            }
+
+            if (cleanedSlots.Count > 0)
+            {
+                slotsCsv = string.Join(",", cleanedSlots);
+                if (slotsCsv.Length > MaxLifestyleTextLength)
+                {
+                    return Result<LifestyleProfileDto>.Failure(
+                        AuthErrorCode.InvalidLifestyleData,
+                        400,
+                        $"فترات التواجد بالمنزل يجب ألا تتجاوز {MaxLifestyleTextLength} حرف.");
+                }
+            }
+        }
+
         var repo = _unitOfWork.Repository<LifestyleProfile>();
         var existing = await repo.FirstOrDefaultAsync(l => l.UserId == userId, cancellationToken);
         var now = _dateTimeProvider.UtcNow;
-
-        string? slotsCsv = dto.HomeTimeSlots != null && dto.HomeTimeSlots.Count > 0
-            ? string.Join(",", dto.HomeTimeSlots.Distinct())
-            : null;
 
         if (existing == null)
         {
@@ -114,11 +182,11 @@ public class HouseholdProfileService : IHouseholdProfileService
             {
                 Id = Guid.NewGuid(),
                 UserId = userId,
-                DailyRoutine = dto.DailyRoutine,
+                DailyRoutine = dailyRoutine,
                 HomeTimeSlotsCsv = slotsCsv,
                 WakeUpTime = dto.WakeUpTime,
                 BedTime = dto.BedTime,
-                WeekendRoutine = dto.WeekendRoutine,
+                WeekendRoutine = weekendRoutine,
                 IsSkipped = false,
                 CreatedAtUtc = now,
                 LastUpdatedAtUtc = now
@@ -127,11 +195,11 @@ public class HouseholdProfileService : IHouseholdProfileService
         }
         else
         {
-            existing.DailyRoutine = dto.DailyRoutine ?? existing.DailyRoutine;
+            existing.DailyRoutine = dailyRoutine ?? existing.DailyRoutine;
             existing.HomeTimeSlotsCsv = slotsCsv ?? existing.HomeTimeSlotsCsv;
             existing.WakeUpTime = dto.WakeUpTime ?? existing.WakeUpTime;
             existing.BedTime = dto.BedTime ?? existing.BedTime;
-            existing.WeekendRoutine = dto.WeekendRoutine ?? existing.WeekendRoutine;
+            existing.WeekendRoutine = weekendRoutine ?? existing.WeekendRoutine;
             existing.IsSkipped = false;
             existing.LastUpdatedAtUtc = now;
             repo.Update(existing);

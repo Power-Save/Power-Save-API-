@@ -20,9 +20,11 @@ public class AuthController : ControllerBase
     }
 
     [HttpPost("register")]
+    [EnableRateLimiting("RegisterPolicy")]
     [ProducesResponseType(typeof(ApiResponse<RegisterResponseDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status429TooManyRequests)]
     public async Task<IActionResult> Register([FromBody] RegisterRequestDto request)
     {
         var clientIp = HttpContext.Connection.RemoteIpAddress?.ToString();
@@ -119,8 +121,9 @@ public class AuthController : ControllerBase
 
     [HttpGet("dev-otp")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
-    public IActionResult GetLatestDevOtp([FromQuery] string phoneNumber, [FromServices] IConfiguration config)
+    public IActionResult GetLatestDevOtp([FromQuery] string? phoneNumber, [FromServices] IConfiguration config)
     {
         var provider = config.GetValue<string>("SmsProvider:Provider");
         if (provider != "Dev")
@@ -128,7 +131,16 @@ public class AuthController : ControllerBase
             return NotFound(ApiResponse.Fail("هذه الميزة متاحة فقط في وضع الاختبار.", "DEV_ONLY"));
         }
 
+        if (string.IsNullOrWhiteSpace(phoneNumber) || phoneNumber.Trim().Length > 30)
+        {
+            return BadRequest(ApiResponse.Fail("رقم الهاتف مطلوب ويجب ألا يتجاوز 30 حرفاً.", "VALIDATION_ERROR"));
+        }
+
         var normalized = phoneNumber.Trim().Replace(" ", "").Replace("-", "");
+        if (normalized.Length == 0)
+        {
+            return BadRequest(ApiResponse.Fail("رقم الهاتف غير صالح.", "VALIDATION_ERROR"));
+        }
         var lastMsg = PowerSave.Infrastructure.Sms.DevSmsSender.SentMessages
             .Where(m => m.PhoneNumber.Contains(normalized) || normalized.Contains(m.PhoneNumber))
             .OrderByDescending(m => m.TimestampUtc)

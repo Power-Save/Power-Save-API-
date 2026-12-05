@@ -26,6 +26,7 @@ public class DeviceService : IDeviceService
     private const int MaxCapacityUnitLength = 50;
     private const int MaxWattsSourceLength = 50;
     private const int MaxProductUrlLength = 850;
+    private const int MaxQueryFilterLength = 100;
     private const double MaxRatedWatts = 100_000;
     private const double MaxScreenSizeInch = 500;
 
@@ -53,6 +54,23 @@ public class DeviceService : IDeviceService
                 AuthErrorCode.InvalidDeviceData,
                 400,
                 "معرف فئة الجهاز غير صالح.");
+        }
+
+        if (query is not null)
+        {
+            var brand = DeviceTextNormalizer.CleanOptional(query.Brand);
+            var source = DeviceTextNormalizer.CleanOptional(query.Source);
+            var search = DeviceTextNormalizer.CleanOptional(query.Search);
+
+            if ((brand?.Length > MaxQueryFilterLength)
+                || (source?.Length > MaxQueryFilterLength)
+                || (search?.Length > MaxQueryFilterLength))
+            {
+                return Result<IReadOnlyList<DeviceResponseDto>>.Failure(
+                    AuthErrorCode.InvalidDeviceData,
+                    400,
+                    $"نص البحث أو الفلتر يجب ألا يتجاوز {MaxQueryFilterLength} حرف.");
+            }
         }
 
         var devices = await _deviceRepository.GetAllWithCategoryNoTrackingAsync(query, cancellationToken);

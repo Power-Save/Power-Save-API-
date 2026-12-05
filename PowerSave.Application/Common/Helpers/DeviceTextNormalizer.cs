@@ -3,8 +3,8 @@ using System;
 namespace PowerSave.Application.Common.Helpers;
 
 /// <summary>
-/// Shared normalization helper for device catalog text fields (strips invisible
-/// Unicode bidirectional / zero-width characters and normalizes whitespace).
+/// Shared normalization helper for device catalog text fields (strips ASCII control
+/// characters and invisible Unicode bidirectional / zero-width characters).
 /// </summary>
 public static class DeviceTextNormalizer
 {
@@ -28,22 +28,20 @@ public static class DeviceTextNormalizer
 
     private static string StripInvisibleCharacters(string input)
     {
-        if (input.IndexOfAny(InvisibleCharacters) < 0)
-        {
-            return input;
-        }
-
         var buffer = new char[input.Length];
         int length = 0;
 
         foreach (char ch in input)
         {
-            if (Array.IndexOf(InvisibleCharacters, ch) < 0)
+            if (!IsControlOrInvisible(ch))
             {
                 buffer[length++] = ch;
             }
         }
 
-        return new string(buffer, 0, length);
+        return length == input.Length ? input : new string(buffer, 0, length);
     }
+
+    private static bool IsControlOrInvisible(char ch)
+        => ch < '\u0020' || ch == '\u007F' || Array.IndexOf(InvisibleCharacters, ch) >= 0;
 }

@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using PowerSave.Application.Common.Interfaces;
 using PowerSave.Application.Common.Localization;
 using PowerSave.Application.Common.Models;
@@ -32,6 +34,7 @@ public class AuthService : IAuthService
     private readonly ISmsSender _smsSender;
     private readonly ITokenService _tokenService;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         UserManager<ApplicationUser> userManager,
@@ -43,7 +46,8 @@ public class AuthService : IAuthService
         IOtpService otpService,
         ISmsSender smsSender,
         ITokenService tokenService,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        ILogger<AuthService>? logger = null)
     {
         _userManager = userManager;
         _dbContext = dbContext;
@@ -55,6 +59,7 @@ public class AuthService : IAuthService
         _smsSender = smsSender;
         _tokenService = tokenService;
         _dateTimeProvider = dateTimeProvider;
+        _logger = logger ?? NullLogger<AuthService>.Instance;
     }
 
     public async Task<Result<RegisterResponseDto>> RegisterAsync(
@@ -71,11 +76,13 @@ public class AuthService : IAuthService
             var code = !request.ConsentToAccountCreationAndDataCollection || !request.ConsentToProductImprovementDataUsage
                 ? AuthErrorCode.MissingRequiredConsent
                 : AuthErrorCode.UnsupportedConsentVersion;
+            _logger.LogWarning("Registration rejected ({ErrorCode}) from IP {ClientIp}.", code, SanitizeLogValue(clientIp));
             return Result<RegisterResponseDto>.Failure(code, 400, consentError);
         }
 
         if (!_phoneNumberValidator.Validate(request.PhoneNumber, out var normalizedPhone, out var phoneError))
         {
+            _logger.LogWarning("Registration rejected ({ErrorCode}) from IP {ClientIp}.", AuthErrorCode.InvalidPhoneNumber, SanitizeLogValue(clientIp));
             return Result<RegisterResponseDto>.Failure(AuthErrorCode.InvalidPhoneNumber, 400, phoneError);
         }
 
@@ -86,6 +93,7 @@ public class AuthService : IAuthService
                 : request.Username.Length < 3 || request.Username.Length > 20
                     ? AuthErrorCode.InvalidUsernameLength
                     : AuthErrorCode.UnsupportedUsernameCharacters;
+            _logger.LogWarning("Registration rejected ({ErrorCode}) from IP {ClientIp}.", code, SanitizeLogValue(clientIp));
             return Result<RegisterResponseDto>.Failure(code, 400, usernameError);
         }
 
@@ -104,6 +112,7 @@ public class AuthService : IAuthService
                                 : (!request.Password.Any(c => (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) || !request.Password.Any(c => c >= '0' && c <= '9'))
                                     ? AuthErrorCode.PasswordMissingLetterOrDigit
                                     : AuthErrorCode.WeakPassword;
+            _logger.LogWarning("Registration rejected ({ErrorCode}) from IP {ClientIp}.", code, SanitizeLogValue(clientIp));
             return Result<RegisterResponseDto>.Failure(code, 400, passwordError);
         }
 
@@ -126,6 +135,7 @@ public class AuthService : IAuthService
             }
             else
             {
+                _logger.LogWarning("Registration conflict ({ErrorCode}) from IP {ClientIp}.", AuthErrorCode.DuplicateUsername, SanitizeLogValue(clientIp));
                 return Result<RegisterResponseDto>.Failure(AuthErrorCode.DuplicateUsername, 409);
             }
         }
@@ -145,6 +155,7 @@ public class AuthService : IAuthService
             }
             else
             {
+                _logger.LogWarning("Registration conflict ({ErrorCode}) from IP {ClientIp}.", AuthErrorCode.DuplicatePhoneNumber, SanitizeLogValue(clientIp));
                 return Result<RegisterResponseDto>.Failure(AuthErrorCode.DuplicatePhoneNumber, 409);
             }
         }
@@ -252,6 +263,7 @@ public class AuthService : IAuthService
         var user = await FindUserByIdentifierAsync(request.Identifier, cancellationToken);
         if (user is null)
         {
+            _logger.LogWarning("OTP verification attempted for unknown identifier {MaskedIdentifier}.", MaskIdentifier(request.Identifier));
             return Result<VerifyPhoneResponseDto>.Failure(AuthErrorCode.UserNotFound, 404);
         }
 
@@ -292,16 +304,19 @@ public class AuthService : IAuthService
                 latestOtp.SupersededAtUtc = now;
                 await _dbContext.SaveChangesAsync(cancellationToken);
             }
+            _logger.LogWarning("OTP verification blocked: max failed attempts already reached for user {UserId}.", user.Id);
             return Result<VerifyPhoneResponseDto>.Failure(AuthErrorCode.OtpMaxAttemptsExceeded, 400);
         }
 
         if (latestOtp.IsUsed || latestOtp.IsSuperseded)
         {
+            _logger.LogWarning("OTP verification rejected ({ErrorCode}) for user {UserId}.", AuthErrorCode.OtpAlreadyUsedOrSuperseded, user.Id);
             return Result<VerifyPhoneResponseDto>.Failure(AuthErrorCode.OtpAlreadyUsedOrSuperseded, 400);
         }
 
         if (now > latestOtp.ExpiresAtUtc)
         {
+            _logger.LogWarning("OTP verification rejected ({ErrorCode}) for user {UserId}.", AuthErrorCode.ExpiredOtp, user.Id);
             return Result<VerifyPhoneResponseDto>.Failure(AuthErrorCode.ExpiredOtp, 400);
         }
 
@@ -318,9 +333,11 @@ public class AuthService : IAuthService
 
             if (latestOtp.FailedAttempts >= MaxOtpFailedAttempts)
             {
+                _logger.LogWarning("OTP invalidated after {MaxAttempts} failed attempts for user {UserId}.", MaxOtpFailedAttempts, user.Id);
                 return Result<VerifyPhoneResponseDto>.Failure(AuthErrorCode.OtpMaxAttemptsExceeded, 400);
             }
 
+            _logger.LogWarning("Failed OTP attempt {Attempt}/{MaxAttempts} for user {UserId}.", latestOtp.FailedAttempts, MaxOtpFailedAttempts, user.Id);
             return Result<VerifyPhoneResponseDto>.Failure(AuthErrorCode.IncorrectOtp, 400);
         }
 
@@ -338,7 +355,8 @@ public class AuthService : IAuthService
 
         await _dbContext.SaveChangesAsync(cancellationToken);
 
-        var token = _tokenService.GenerateToken(user);
+        var roles = await _userManager.GetRolesAsync(user);
+        var token = _tokenService.GenerateToken(user, roles);
         var response = new VerifyPhoneResponseDto
         {
             IsVerified = true,
@@ -396,6 +414,7 @@ public class AuthService : IAuthService
             if (now < rateLimit.CooldownUntilUtc.Value)
             {
                 var remainingCooldownSeconds = (int)Math.Ceiling((rateLimit.CooldownUntilUtc.Value - now).TotalSeconds);
+                _logger.LogWarning("OTP resend blocked by cooldown for user {UserId}.", user.Id);
                 return Result<ResendOtpResponseDto>.RateLimited(
                     AuthErrorCode.ResendLimitReached,
                     remainingCooldownSeconds,
@@ -423,6 +442,7 @@ public class AuthService : IAuthService
         {
             var waitSeconds = 60 - (int)Math.Floor(elapsedSeconds);
             var nextAllowed = rateLimit.LastOtpSentAtUtc.AddSeconds(60);
+            _logger.LogWarning("OTP resend requested too early for user {UserId}.", user.Id);
             return Result<ResendOtpResponseDto>.RateLimited(
                 AuthErrorCode.ResendRequestedTooEarly,
                 waitSeconds,
@@ -435,6 +455,7 @@ public class AuthService : IAuthService
             {
                 rateLimit.CooldownUntilUtc = now.AddHours(1);
                 await _dbContext.SaveChangesAsync(cancellationToken);
+                _logger.LogWarning("OTP resend batch 1 limit reached for user {UserId}; 1h cooldown started.", user.Id);
                 return Result<ResendOtpResponseDto>.RateLimited(
                     AuthErrorCode.ResendLimitReached,
                     3600,
@@ -444,6 +465,7 @@ public class AuthService : IAuthService
             {
                 rateLimit.CooldownUntilUtc = now.AddHours(24);
                 await _dbContext.SaveChangesAsync(cancellationToken);
+                _logger.LogWarning("OTP resend batch 2 limit reached for user {UserId}; 24h cooldown started.", user.Id);
                 return Result<ResendOtpResponseDto>.RateLimited(
                     AuthErrorCode.ResendLimitReached,
                     86400,
@@ -514,11 +536,13 @@ public class AuthService : IAuthService
         var user = await FindUserByIdentifierAsync(request.Identifier, cancellationToken);
         if (user is null)
         {
+            _logger.LogWarning("Failed login attempt for unknown identifier {MaskedIdentifier}.", MaskIdentifier(request.Identifier));
             return Result<LoginResponseDto>.Failure(AuthErrorCode.InvalidCredentials, 401);
         }
 
         if (await _userManager.IsLockedOutAsync(user))
         {
+            _logger.LogWarning("Login blocked because account is locked out for user {UserId}.", user.Id);
             return Result<LoginResponseDto>.Failure(AuthErrorCode.InvalidCredentials, 401);
         }
 
@@ -526,6 +550,7 @@ public class AuthService : IAuthService
         if (!passwordValid)
         {
             await _userManager.AccessFailedAsync(user);
+            _logger.LogWarning("Failed login attempt (invalid password) for user {UserId}.", user.Id);
             return Result<LoginResponseDto>.Failure(AuthErrorCode.InvalidCredentials, 401);
         }
 
@@ -543,18 +568,21 @@ public class AuthService : IAuthService
                     "انتهت صلاحية الحساب غير المفعل بعد مرور 48 ساعة. يرجى إنشاء حساب جديد.");
             }
 
+            _logger.LogWarning("Login blocked ({ErrorCode}) for user {UserId}.", AuthErrorCode.AccountPhoneUnverified, user.Id);
             return Result<LoginResponseDto>.Failure(AuthErrorCode.AccountPhoneUnverified, 403);
         }
 
         if (!user.IsActive)
         {
+            _logger.LogWarning("Login blocked ({ErrorCode}) for user {UserId}.", AuthErrorCode.AccountInactive, user.Id);
             return Result<LoginResponseDto>.Failure(AuthErrorCode.AccountInactive, 403);
         }
 
         user.LastLoginAtUtc = _dateTimeProvider.UtcNow;
         await _userManager.UpdateAsync(user);
 
-        var token = _tokenService.GenerateToken(user);
+        var roles = await _userManager.GetRolesAsync(user);
+        var token = _tokenService.GenerateToken(user, roles);
         var response = new LoginResponseDto
         {
             AccessToken = token,
@@ -604,5 +632,38 @@ public class AuthService : IAuthService
         }
 
         return null;
+    }
+
+    private static string MaskIdentifier(string? identifier)
+    {
+        var sanitized = SanitizeLogValue(identifier);
+        if (sanitized == "unknown" || sanitized.Length <= 2)
+        {
+            return "***";
+        }
+
+        return string.Concat(sanitized.AsSpan(0, 2), "***");
+    }
+
+    private static string SanitizeLogValue(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return "unknown";
+        }
+
+        var trimmed = value.Trim();
+        var buffer = new char[trimmed.Length];
+        int length = 0;
+
+        foreach (char ch in trimmed)
+        {
+            if (!char.IsControl(ch))
+            {
+                buffer[length++] = ch;
+            }
+        }
+
+        return length == 0 ? "unknown" : new string(buffer, 0, length);
     }
 }
