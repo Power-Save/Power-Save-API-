@@ -17,11 +17,16 @@ public class PersonalizationService : IPersonalizationService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IDashboardCalculationService? _calculationService;
 
-    public PersonalizationService(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+    public PersonalizationService(
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider,
+        IDashboardCalculationService? calculationService = null)
     {
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _calculationService = calculationService;
     }
 
     public async Task<Result<PersonalizationStatusDto>> GetStatusAsync(Guid userId, CancellationToken cancellationToken = default)
@@ -301,6 +306,13 @@ public class PersonalizationService : IPersonalizationService
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (_calculationService is not null &&
+            (stage == PersonalizationStage.MeterAndTarget || stage == PersonalizationStage.Completed))
+        {
+            await _calculationService.TriggerBackgroundCalculationAsync(userId, cancellationToken);
+        }
+
         return Result<PersonalizationStatusDto>.Success(MapToStatusDto(progress), 200, "تم تخطي المرحلة بنجاح.");
     }
 
@@ -335,6 +347,12 @@ public class PersonalizationService : IPersonalizationService
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (_calculationService is not null)
+        {
+            await _calculationService.TriggerBackgroundCalculationAsync(userId, cancellationToken);
+        }
+
         return Result<PersonalizationStatusDto>.Success(MapToStatusDto(progress), 200, "تم إكمال التخصيص وإعداد الحساب بنجاح.");
     }
 

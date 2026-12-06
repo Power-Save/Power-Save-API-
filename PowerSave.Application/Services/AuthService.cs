@@ -21,7 +21,10 @@ public class AuthService : IAuthService
 
     private static bool IsExpiredUnverifiedUser(ApplicationUser user, DateTime now)
     {
-        return !user.PhoneNumberConfirmed && !user.IsActive && user.CreatedAtUtc < now.Subtract(UnverifiedAccountLifespan);
+        return user.Role == AccountRole.MainUser
+               && !user.PhoneNumberConfirmed
+               && !user.IsActive
+               && user.CreatedAtUtc < now.Subtract(UnverifiedAccountLifespan);
     }
 
     private readonly UserManager<ApplicationUser> _userManager;
@@ -556,7 +559,7 @@ public class AuthService : IAuthService
 
         await _userManager.ResetAccessFailedCountAsync(user);
 
-        if (!user.PhoneNumberConfirmed)
+        if (user.Role == AccountRole.MainUser && !user.PhoneNumberConfirmed)
         {
             var now = _dateTimeProvider.UtcNow;
             if (IsExpiredUnverifiedUser(user, now))
@@ -578,6 +581,15 @@ public class AuthService : IAuthService
             return Result<LoginResponseDto>.Failure(AuthErrorCode.AccountInactive, 403);
         }
 
+        if (user.MainUserId.HasValue)
+        {
+            var mainUser = await _userManager.FindByIdAsync(user.MainUserId.Value.ToString());
+            if (mainUser is null || !mainUser.IsActive)
+            {
+                return Result<LoginResponseDto>.Failure(AuthErrorCode.AccountInactive, 403);
+            }
+        }
+
         user.LastLoginAtUtc = _dateTimeProvider.UtcNow;
         await _userManager.UpdateAsync(user);
 
@@ -592,6 +604,23 @@ public class AuthService : IAuthService
         };
 
         return Result<LoginResponseDto>.Success(response, 200, "تم تسجيل الدخول بنجاح.");
+    }
+
+    public async Task<Result> LogoutAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        if (user is null)
+        {
+            return Result.Failure(AuthErrorCode.UserNotFound, 404);
+        }
+
+        var stampResult = await _userManager.UpdateSecurityStampAsync(user);
+        if (!stampResult.Succeeded)
+        {
+            return Result.Failure(AuthErrorCode.ConcurrencyConflict, 409);
+        }
+
+        return Result.Success(200, "تم تسجيل الخروج بنجاح.");
     }
 
     public async Task<Result<UserProfileResponseDto>> GetCurrentUserAsync(

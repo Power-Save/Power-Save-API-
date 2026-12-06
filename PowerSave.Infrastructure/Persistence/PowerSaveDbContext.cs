@@ -29,6 +29,9 @@ public class PowerSaveDbContext : IdentityDbContext<ApplicationUser, IdentityRol
     public DbSet<SavingTarget> SavingTargets => Set<SavingTarget>();
     public DbSet<DeviceCategory> DeviceCategories => Set<DeviceCategory>();
     public DbSet<Device> Devices => Set<Device>();
+    public DbSet<DashboardCalculationJob> DashboardCalculationJobs => Set<DashboardCalculationJob>();
+    public DbSet<DashboardSnapshot> DashboardSnapshots => Set<DashboardSnapshot>();
+    public DbSet<UserNotification> UserNotifications => Set<UserNotification>();
 
     public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
     {

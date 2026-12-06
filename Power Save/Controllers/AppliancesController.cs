@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Security.Claims;
+using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Power_Save.Authorization;
 using PowerSave.Application.DTOs;
 using PowerSave.Application.Interfaces;
 
@@ -17,18 +19,21 @@ public class AppliancesController : ControllerBase
 {
     private readonly IApplianceService _applianceService;
     private readonly IApplianceModelService _modelService;
+    private readonly IApplianceUnitManagementService _unitManagementService;
 
-    public AppliancesController(IApplianceService applianceService, IApplianceModelService modelService)
+    public AppliancesController(
+        IApplianceService applianceService,
+        IApplianceModelService modelService,
+        IApplianceUnitManagementService unitManagementService)
     {
         _applianceService = applianceService;
         _modelService = modelService;
+        _unitManagementService = unitManagementService;
     }
 
     private Guid GetAuthenticatedUserId()
     {
-        var idStr = User.FindFirstValue(ClaimTypes.NameIdentifier);
-        if (Guid.TryParse(idStr, out var id)) return id;
-        throw new UnauthorizedAccessException("المستخدم غير مصرح له.");
+        return User.GetHomeOwnerId();
     }
 
     [HttpGet("categories")]
@@ -59,8 +64,10 @@ public class AppliancesController : ControllerBase
     }
 
     [HttpPost("selections")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<UserApplianceResponseDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> SaveSelections([FromBody] SaveAppliancesRequestDto request)
     {
         var userId = GetAuthenticatedUserId();
@@ -73,8 +80,10 @@ public class AppliancesController : ControllerBase
     }
 
     [HttpPost("custom")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<UserApplianceResponseDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AddCustom([FromBody] ApplianceSelectionItemDto customAppliance)
     {
         var userId = GetAuthenticatedUserId();
@@ -87,7 +96,9 @@ public class AppliancesController : ControllerBase
     }
 
     [HttpDelete("{userApplianceId:guid}")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> RemoveAppliance(Guid userApplianceId)
     {
@@ -101,7 +112,9 @@ public class AppliancesController : ControllerBase
     }
 
     [HttpDelete("all")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> RemoveAll()
     {
         var userId = GetAuthenticatedUserId();
@@ -143,8 +156,10 @@ public class AppliancesController : ControllerBase
     }
 
     [HttpPost("models/selections")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<UserApplianceResponseDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> SaveModelSelections([FromBody] SaveApplianceModelsRequestDto request)
     {
         var userId = GetAuthenticatedUserId();
@@ -154,5 +169,93 @@ public class AppliancesController : ControllerBase
             return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
         }
         return Ok(ApiResponse<IReadOnlyList<UserApplianceResponseDto>>.Ok(result.Data!, result.Message));
+    }
+
+    /// <summary>
+    /// Retrieve total registered appliances and grouped appliance types with unit counts and consumption shares (AC-5.1).
+    /// </summary>
+    [HttpGet("summary")]
+    [ProducesResponseType(typeof(ApiResponse<AppliancesSummaryResponseDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetAppliancesSummary(CancellationToken cancellationToken)
+    {
+        var result = await _unitManagementService.GetAppliancesSummaryAsync(
+            User.GetHomeOwnerId(),
+            User.GetAccountRole(),
+            cancellationToken);
+        return Ok(ApiResponse<AppliancesSummaryResponseDto>.Ok(result.Data!));
+    }
+
+    /// <summary>
+    /// Retrieve individual units for a given appliance type key (catalog GUID or custom:{name}) (AC-5.2).
+    /// </summary>
+    [HttpGet("types/{typeKey}/units")]
+    [ProducesResponseType(typeof(ApiResponse<ApplianceTypeUnitsResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetUnitsByType(string typeKey, CancellationToken cancellationToken)
+    {
+        var result = await _unitManagementService.GetUnitsByTypeAsync(
+            User.GetHomeOwnerId(),
+            User.GetAccountRole(),
+            typeKey,
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
+        }
+
+        return Ok(ApiResponse<ApplianceTypeUnitsResponseDto>.Ok(result.Data!));
+    }
+
+    /// <summary>
+    /// Update an appliance unit (MainUser: ModelId, IsOn, RecordedOperatingHours; FamilyMember: IsOn & RecordedOperatingHours only) and recalculate dashboard (AC-5.3, AC-2.6).
+    /// </summary>
+    [HttpPut("units/{unitId:guid}")]
+    [ProducesResponseType(typeof(ApiResponse<ApplianceUnitDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateUnit(
+        Guid unitId,
+        [FromBody] UpdateApplianceUnitRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _unitManagementService.UpdateUnitAsync(
+            User.GetHomeOwnerId(),
+            User.GetAccountRole(),
+            unitId,
+            request,
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
+        }
+
+        return Ok(ApiResponse<ApplianceUnitDetailDto>.Ok(result.Data!, result.Message));
+    }
+
+    /// <summary>
+    /// Delete an appliance unit (MainUser only), return next unit ID or mark type removed, and recalculate dashboard (AC-5.4, AC-2.6).
+    /// </summary>
+    [HttpDelete("units/{unitId:guid}")]
+    [MainUserOnly(MainUserLockScope.Action)]
+    [ProducesResponseType(typeof(ApiResponse<DeleteApplianceUnitResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> DeleteUnit(Guid unitId, CancellationToken cancellationToken)
+    {
+        var result = await _unitManagementService.DeleteUnitAsync(
+            User.GetHomeOwnerId(),
+            User.GetAccountRole(),
+            unitId,
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
+        }
+
+        return Ok(ApiResponse<DeleteApplianceUnitResponseDto>.Ok(result.Data!, result.Message));
     }
 }

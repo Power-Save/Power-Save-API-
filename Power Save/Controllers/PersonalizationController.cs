@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Power_Save.Authorization;
 using PowerSave.Application.DTOs;
 using PowerSave.Application.Interfaces;
 using PowerSave.Domain.Enums;
@@ -40,6 +41,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpGet("status")]
+    [MainUserOnly(MainUserLockScope.Screen)]
     [ProducesResponseType(typeof(ApiResponse<PersonalizationStatusDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetStatus()
     {
@@ -49,6 +51,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpGet("saved-answers")]
+    [MainUserOnly(MainUserLockScope.Screen)]
     [ProducesResponseType(typeof(ApiResponse<PersonalizationSavedAnswersDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSavedAnswers()
     {
@@ -58,6 +61,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpGet("resume")]
+    [MainUserOnly(MainUserLockScope.Screen)]
     [ProducesResponseType(typeof(ApiResponse<PersonalizationStatusDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Resume()
     {
@@ -67,6 +71,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpPost("skip-stage")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<PersonalizationStatusDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SkipStage([FromBody] SkipStageRequestDto request)
@@ -81,6 +86,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpPost("complete")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<PersonalizationStatusDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Complete()
     {
@@ -90,6 +96,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpPost("household")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<HouseholdProfileDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SaveHousehold([FromBody] HouseholdProfileDto dto)
@@ -104,6 +111,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpGet("household")]
+    [MainUserOnly(MainUserLockScope.Screen)]
     [ProducesResponseType(typeof(ApiResponse<HouseholdProfileDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetHousehold()
     {
@@ -113,6 +121,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpPost("lifestyle")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<LifestyleProfileDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SaveLifestyle([FromBody] LifestyleProfileDto dto)
@@ -127,6 +136,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpGet("lifestyle")]
+    [MainUserOnly(MainUserLockScope.Screen)]
     [ProducesResponseType(typeof(ApiResponse<LifestyleProfileDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetLifestyle()
     {
@@ -136,6 +146,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpPost("meter")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<MeterSetupDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SaveMeter([FromBody] MeterSetupDto dto)
@@ -150,6 +161,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpGet("meter")]
+    [MainUserOnly(MainUserLockScope.Screen)]
     [ProducesResponseType(typeof(ApiResponse<MeterSetupDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetMeter()
     {
@@ -159,6 +171,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpPost("saving-target")]
+    [MainUserOnly(MainUserLockScope.Action)]
     [ProducesResponseType(typeof(ApiResponse<SavingTargetDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> SaveSavingTarget([FromBody] SavingTargetDto dto)
@@ -173,6 +186,7 @@ public class PersonalizationController : ControllerBase
     }
 
     [HttpGet("saving-target")]
+    [MainUserOnly(MainUserLockScope.Screen)]
     [ProducesResponseType(typeof(ApiResponse<SavingTargetDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetSavingTarget()
     {

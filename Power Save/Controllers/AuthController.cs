@@ -119,6 +119,30 @@ public class AuthController : ControllerBase
         return Ok(ApiResponse<UserProfileResponseDto>.Ok(result.Data!));
     }
 
+    /// <summary>
+    /// End the current authenticated user's session immediately by rotating their SecurityStamp.
+    /// </summary>
+    [HttpPost("logout")]
+    [Authorize]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
+    {
+        var userIdClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (string.IsNullOrWhiteSpace(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
+        {
+            return Unauthorized(ApiResponse.Fail("غير مصرح بالوصول.", "UNAUTHORIZED"));
+        }
+
+        var result = await _authService.LogoutAsync(userId, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
+        }
+
+        return Ok(ApiResponse.Ok(result.Message));
+    }
+
     [HttpGet("dev-otp")]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status400BadRequest)]

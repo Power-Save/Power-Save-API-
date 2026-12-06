@@ -17,6 +17,8 @@ public class UserAppliance
     public double Wattage { get; set; }
     public bool IsWattageEstimated { get; set; }
     public double DailyOperatingHours { get; set; }
+    public double? RecordedOperatingHours { get; set; }
+    public bool IsOn { get; set; } = true;
 
     public string? RoomLocation { get; set; }
     public int SequenceNumber { get; set; } = 1;

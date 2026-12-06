@@ -29,6 +29,13 @@ public static class DependencyInjection
         services.AddScoped<ISavingTargetService, SavingTargetService>();
         services.AddScoped<IDeviceService, DeviceService>();
 
+        services.AddSingleton<ITierCalculationService, TierCalculationService>();
+        services.AddScoped<IDashboardCalculationService, DashboardCalculationService>();
+        services.AddScoped<IDashboardQueryService, DashboardQueryService>();
+        services.AddScoped<IFamilyMemberService, FamilyMemberService>();
+        services.AddScoped<ISettingsService, SettingsService>();
+        services.AddScoped<IApplianceUnitManagementService, ApplianceUnitManagementService>();
+
         return services;
     }
 }

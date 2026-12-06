@@ -20,11 +20,16 @@ public class ApplianceModelService : IApplianceModelService
 
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IDashboardCalculationService? _calculationService;
 
-    public ApplianceModelService(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+    public ApplianceModelService(
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider,
+        IDashboardCalculationService? calculationService = null)
     {
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _calculationService = calculationService;
     }
 
     public async Task<Result<IReadOnlyList<ApplianceCatalogResponseDto>>> GetModelSensitiveAppliancesAsync(CancellationToken cancellationToken = default)
@@ -190,6 +195,16 @@ public class ApplianceModelService : IApplianceModelService
 
         await MarkStageCompletedAsync(userId, PersonalizationStage.ApplianceModels, PersonalizationStage.MeterAndTarget, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (_calculationService is not null)
+        {
+            var progress = await _unitOfWork.Repository<PersonalizationProgress>()
+                .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+            if (progress?.IsCompleted == true)
+            {
+                await _calculationService.RecalculateCurrentCycleAsync(userId, cancellationToken);
+            }
+        }
 
         var list = new List<UserApplianceResponseDto>();
         foreach (var ua in userAppliances.OrderBy(a => a.SequenceNumber))

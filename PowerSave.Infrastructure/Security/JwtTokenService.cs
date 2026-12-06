@@ -24,12 +24,18 @@ public class JwtTokenService : ITokenService
         var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_options.SecretKey));
         var credentials = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
+        var homeOwnerId = user.MainUserId ?? user.Id;
+
         var claims = new List<Claim>
         {
             new(JwtRegisteredClaimNames.Sub, user.Id.ToString()),
             new(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new(ClaimTypes.Name, user.UserName ?? string.Empty),
             new(ClaimTypes.MobilePhone, user.PhoneNumber ?? string.Empty),
+            new(ClaimTypes.Role, user.Role.ToString()),
+            new("role", user.Role.ToString()),
+            new("user_id", user.Id.ToString()),
+            new("home_owner_id", homeOwnerId.ToString()),
             new("is_phone_verified", user.PhoneNumberConfirmed.ToString().ToLowerInvariant()),
             new("is_active", user.IsActive.ToString().ToLowerInvariant()),
             new(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString()),

@@ -18,11 +18,16 @@ public class SavingTargetService : ISavingTargetService
     private static readonly int[] AllowedPercentages = { 5, 10, 15, 20 };
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IDashboardCalculationService? _calculationService;
 
-    public SavingTargetService(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+    public SavingTargetService(
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider,
+        IDashboardCalculationService? calculationService = null)
     {
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _calculationService = calculationService;
     }
 
     public async Task<Result<SavingTargetDto>> SaveSavingTargetAsync(Guid userId, SavingTargetDto dto, CancellationToken cancellationToken = default)
@@ -63,6 +68,21 @@ public class SavingTargetService : ISavingTargetService
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (_calculationService is not null)
+        {
+            var progress = await _unitOfWork.Repository<PersonalizationProgress>()
+                .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+
+            if (progress?.IsCompleted == true)
+            {
+                await _calculationService.RecalculateCurrentCycleAsync(userId, cancellationToken);
+            }
+            else
+            {
+                await _calculationService.TriggerBackgroundCalculationAsync(userId, cancellationToken);
+            }
+        }
 
         return Result<SavingTargetDto>.Success(new SavingTargetDto
         {

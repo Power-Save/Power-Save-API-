@@ -2,6 +2,8 @@ namespace PowerSave.Application.Common.Localization;
 
 public static class AuthMessages
 {
+    public const string DashboardEstimateDisclaimer = "الأرقام والأسعار تقديرية وليست فاتورة رسمية.";
+
     public static string GetArabicMessage(AuthErrorCode code, params object[] args)
     {
         return code switch
@@ -31,7 +33,7 @@ public static class AuthMessages
                 : "تم استنفاد محاولات إعادة الإرسال، يرجى الانتظار لحين انتهاء فترة التهدئة.",
             AuthErrorCode.AccountPhoneUnverified => "لم يتم تأكيد رقم الهاتف لهذا الحساب. يرجى تأكيد الهاتف أولاً.",
             AuthErrorCode.AccountInactive => "الحساب غير نشط أو تم حظره.",
-            AuthErrorCode.InvalidCredentials => "بيانات الدخول غير صحيحة.",
+            AuthErrorCode.InvalidCredentials => "اسم المستخدم أو كلمة المرور غلط.",
             AuthErrorCode.UserNotFound => "المستخدم غير موجود.",
             AuthErrorCode.ConcurrencyConflict => "حدث تعارض أثناء معالجة الطلب، يرجى إعادة المحاولة.",
             AuthErrorCode.SmsDeliveryFailed => "تم إنشاء الحساب ولكن تعذر إرسال رسالة التحقق حالياً، يرجى طلب إعادة الإرسال.",
@@ -61,6 +63,12 @@ public static class AuthMessages
             AuthErrorCode.DuplicateDevice => "يوجد جهاز بنفس رابط المنتج مسجل مسبقاً.",
             AuthErrorCode.DeviceCategoryNotFound => "فئة الجهاز المحددة غير موجودة.",
             AuthErrorCode.InvalidDeviceData => "بيانات الجهاز غير صالحة. تأكد من إدخال الاسم والعلامة التجارية وقدرة الواط بشكل صحيح.",
+            AuthErrorCode.CalculationFailed => "مقدرناش نجهز لوحتك، جرّب تاني. إجاباتك محفوظة.",
+            AuthErrorCode.ForbiddenMainUserScreen => "الشاشة دي للمستخدم الأساسي بس.",
+            AuthErrorCode.ForbiddenMainUserAction => "التعديل ده للمستخدم الأساسي بس.",
+            AuthErrorCode.FamilyMemberNotFound => "عضو الأسرة غير موجود.",
+            AuthErrorCode.InvalidOperatingHours => "ساعات التشغيل اليومية يجب أن تكون بين 0 و 24 ساعة.",
+            AuthErrorCode.CalculationInProgress => "عملية الحساب جارية حالياً.",
             _ => "حدث خطأ أثناء معالجة الطلب."
         };
     }

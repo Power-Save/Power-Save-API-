@@ -23,15 +23,18 @@ public class ApplianceService : IApplianceService
     private readonly IUnitOfWork _unitOfWork;
     private readonly IOperatingHoursCalculator _hoursCalculator;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IDashboardCalculationService? _calculationService;
 
     public ApplianceService(
         IUnitOfWork unitOfWork,
         IOperatingHoursCalculator hoursCalculator,
-        IDateTimeProvider dateTimeProvider)
+        IDateTimeProvider dateTimeProvider,
+        IDashboardCalculationService? calculationService = null)
     {
         _unitOfWork = unitOfWork;
         _hoursCalculator = hoursCalculator;
         _dateTimeProvider = dateTimeProvider;
+        _calculationService = calculationService;
     }
 
     public async Task<Result<IReadOnlyList<ApplianceCategoryResponseDto>>> GetCategoriesWithAppliancesAsync(CancellationToken cancellationToken = default)
@@ -239,6 +242,8 @@ public class ApplianceService : IApplianceService
         await MarkStageCompletedAsync(userId, PersonalizationStage.Appliances, PersonalizationStage.ApplianceModels, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
+        await RecalculateIfPersonalizationCompletedAsync(userId, cancellationToken);
+
         return await GetUserAppliancesAsync(userId, cancellationToken);
     }
 
@@ -289,6 +294,8 @@ public class ApplianceService : IApplianceService
 
         await userApplianceRepo.AddAsync(entity, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        await RecalculateIfPersonalizationCompletedAsync(userId, cancellationToken);
 
         return Result<UserApplianceResponseDto>.Success(new UserApplianceResponseDto
         {
@@ -360,6 +367,7 @@ public class ApplianceService : IApplianceService
 
         repo.Remove(item);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await RecalculateIfPersonalizationCompletedAsync(userId, cancellationToken);
         return Result<bool>.Success(true, 200, "تم حذف الجهاز بنجاح.");
     }
 
@@ -369,7 +377,24 @@ public class ApplianceService : IApplianceService
         var items = await repo.FindAsync(u => u.UserId == userId, cancellationToken);
         repo.RemoveRange(items);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await RecalculateIfPersonalizationCompletedAsync(userId, cancellationToken);
         return Result<bool>.Success(true, 200, "تم مسح جميع الأجهزة بنجاح.");
+    }
+
+    private async Task RecalculateIfPersonalizationCompletedAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (_calculationService is null)
+        {
+            return;
+        }
+
+        var progress = await _unitOfWork.Repository<PersonalizationProgress>()
+            .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+
+        if (progress?.IsCompleted == true)
+        {
+            await _calculationService.RecalculateCurrentCycleAsync(userId, cancellationToken);
+        }
     }
 
     private async Task MarkStageCompletedAsync(Guid userId, PersonalizationStage completedStage, PersonalizationStage nextStage, CancellationToken cancellationToken)

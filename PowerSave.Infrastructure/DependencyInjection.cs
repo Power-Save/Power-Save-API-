@@ -70,6 +70,8 @@ public static class DependencyInjection
         }
 
         services.AddHostedService<UnverifiedUserCleanupService>();
+        services.AddSingleton<ICalculationJobQueue, CalculationJobQueue>();
+        services.AddHostedService<DashboardCalculationBackgroundService>();
 
         return services;
     }

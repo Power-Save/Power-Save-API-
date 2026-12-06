@@ -14,7 +14,14 @@ public static class AuthMappingExtensions
             PhoneNumber = user.PhoneNumber ?? string.Empty,
             IsPhoneVerified = user.PhoneNumberConfirmed,
             IsActive = user.IsActive,
-            CreatedAtUtc = user.CreatedAtUtc
+            CreatedAtUtc = user.CreatedAtUtc,
+            Role = user.Role.ToString(),
+            MainUserId = user.MainUserId,
+            HomeOwnerId = user.MainUserId ?? user.Id,
+            Theme = user.Theme.ToString(),
+            NotificationsEnabled = user.NotificationsEnabled,
+            FullName = user.FullName,
+            AvatarUrl = user.AvatarUrl
         };
     }
 

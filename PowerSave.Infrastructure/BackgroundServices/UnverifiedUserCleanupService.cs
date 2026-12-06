@@ -93,7 +93,10 @@ public class UnverifiedUserCleanupService : BackgroundService
         var threshold = now.Subtract(UnverifiedAccountLifespan);
 
         var expiredUsers = await dbContext.Users
-            .Where(u => !u.PhoneNumberConfirmed && !u.IsActive && u.CreatedAtUtc < threshold)
+            .Where(u => u.Role == PowerSave.Domain.Enums.AccountRole.MainUser
+                        && !u.PhoneNumberConfirmed
+                        && !u.IsActive
+                        && u.CreatedAtUtc < threshold)
             .Take(100)
             .ToListAsync(cancellationToken);
 

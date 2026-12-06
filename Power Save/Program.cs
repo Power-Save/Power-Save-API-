@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -170,6 +171,52 @@ builder.Services.AddAuthentication(options =>
         ValidAudience = jwtOptions.Audience,
         ValidateLifetime = true,
         ClockSkew = TimeSpan.Zero
+    };
+
+    options.Events = new JwtBearerEvents
+    {
+        OnTokenValidated = async context =>
+        {
+            var userIdClaim = context.Principal?.FindFirstValue(ClaimTypes.NameIdentifier);
+            var tokenStamp = context.Principal?.FindFirstValue("AspNet.Identity.SecurityStamp");
+
+            if (!Guid.TryParse(userIdClaim, out var userId) || string.IsNullOrEmpty(tokenStamp))
+            {
+                context.Fail("Invalid token claims.");
+                return;
+            }
+
+            var dbContext = context.HttpContext.RequestServices.GetRequiredService<PowerSaveDbContext>();
+            var userState = await dbContext.Users
+                .AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new
+                {
+                    u.Id,
+                    u.SecurityStamp,
+                    u.IsActive,
+                    u.MainUserId
+                })
+                .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+
+            if (userState is null || !userState.IsActive || !string.Equals(userState.SecurityStamp, tokenStamp, StringComparison.Ordinal))
+            {
+                context.Fail("Session revoked or account removed.");
+                return;
+            }
+
+            if (userState.MainUserId.HasValue)
+            {
+                var mainActive = await dbContext.Users
+                    .AsNoTracking()
+                    .AnyAsync(m => m.Id == userState.MainUserId.Value && m.IsActive, context.HttpContext.RequestAborted);
+
+                if (!mainActive)
+                {
+                    context.Fail("Main account is inactive.");
+                }
+            }
+        }
     };
 });
 

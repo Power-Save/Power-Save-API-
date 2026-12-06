@@ -18,6 +18,10 @@ public class UserApplianceConfiguration : IEntityTypeConfiguration<UserAppliance
         builder.Property(u => u.RoomLocation)
             .HasMaxLength(150);
 
+        builder.Property(u => u.IsOn)
+            .HasDefaultValue(true)
+            .IsRequired();
+
         builder.HasIndex(u => u.UserId);
         builder.HasIndex(u => u.ApplianceCatalogId);
         builder.HasIndex(u => u.ApplianceModelId);

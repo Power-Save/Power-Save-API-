@@ -17,11 +17,16 @@ public class MeterSetupService : IMeterSetupService
 {
     private readonly IUnitOfWork _unitOfWork;
     private readonly IDateTimeProvider _dateTimeProvider;
+    private readonly IDashboardCalculationService? _calculationService;
 
-    public MeterSetupService(IUnitOfWork unitOfWork, IDateTimeProvider dateTimeProvider)
+    public MeterSetupService(
+        IUnitOfWork unitOfWork,
+        IDateTimeProvider dateTimeProvider,
+        IDashboardCalculationService? calculationService = null)
     {
         _unitOfWork = unitOfWork;
         _dateTimeProvider = dateTimeProvider;
+        _calculationService = calculationService;
     }
 
     public async Task<Result<MeterSetupDto>> SaveMeterSetupAsync(Guid userId, MeterSetupDto dto, CancellationToken cancellationToken = default)
@@ -95,6 +100,21 @@ public class MeterSetupService : IMeterSetupService
 
         await MarkStageCompletedAsync(userId, PersonalizationStage.MeterAndTarget, PersonalizationStage.Completed, cancellationToken);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (_calculationService is not null)
+        {
+            var progress = await _unitOfWork.Repository<PersonalizationProgress>()
+                .FirstOrDefaultAsync(p => p.UserId == userId, cancellationToken);
+
+            if (progress?.IsCompleted == true)
+            {
+                await _calculationService.RecalculateCurrentCycleAsync(userId, cancellationToken);
+            }
+            else
+            {
+                await _calculationService.TriggerBackgroundCalculationAsync(userId, cancellationToken);
+            }
+        }
 
         return Result<MeterSetupDto>.Success(new MeterSetupDto
         {

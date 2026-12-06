@@ -1,6 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using PowerSave.Domain.Entities;
+using PowerSave.Domain.Enums;
 
 namespace PowerSave.Infrastructure.Persistence.Configurations;
 
@@ -10,16 +11,44 @@ public class ApplicationUserConfiguration : IEntityTypeConfiguration<Application
     {
         builder.Property(u => u.PhoneNumber)
             .HasMaxLength(15)
-            .IsRequired();
+            .IsRequired(false);
 
         builder.HasIndex(u => u.PhoneNumber)
-            .IsUnique();
+            .IsUnique()
+            .HasFilter("[PhoneNumber] IS NOT NULL");
 
         builder.Property(u => u.CreatedAtUtc)
             .IsRequired();
 
         builder.Property(u => u.IsActive)
             .IsRequired();
+
+        builder.Property(u => u.Role)
+            .HasDefaultValue(AccountRole.MainUser)
+            .HasSentinel((AccountRole)0)
+            .IsRequired();
+
+        builder.Property(u => u.Theme)
+            .HasDefaultValue(AppTheme.Light)
+            .HasSentinel((AppTheme)0)
+            .IsRequired();
+
+        builder.Property(u => u.NotificationsEnabled)
+            .HasDefaultValue(true)
+            .IsRequired();
+
+        builder.Property(u => u.FullName)
+            .HasMaxLength(150);
+
+        builder.Property(u => u.AvatarUrl)
+            .HasMaxLength(500);
+
+        builder.HasIndex(u => u.MainUserId);
+
+        builder.HasOne(u => u.MainUser)
+            .WithMany(u => u.FamilyMembers)
+            .HasForeignKey(u => u.MainUserId)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany(u => u.Consents)
             .WithOne(c => c.User)

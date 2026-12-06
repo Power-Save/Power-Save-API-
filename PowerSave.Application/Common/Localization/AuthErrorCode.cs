@@ -54,5 +54,11 @@ public enum AuthErrorCode
     DeviceNotFound = 49,
     DuplicateDevice = 50,
     DeviceCategoryNotFound = 51,
-    InvalidDeviceData = 52
+    InvalidDeviceData = 52,
+    CalculationFailed = 53,
+    ForbiddenMainUserScreen = 54,
+    ForbiddenMainUserAction = 55,
+    FamilyMemberNotFound = 56,
+    InvalidOperatingHours = 57,
+    CalculationInProgress = 58
 }
