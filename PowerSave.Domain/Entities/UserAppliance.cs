@@ -16,6 +16,9 @@ public class UserAppliance
 
     public double Wattage { get; set; }
     public bool IsWattageEstimated { get; set; }
+    public double DutyCycle { get; set; } = 1.0;
+    public int ParetoTier { get; set; } = 1;
+    public double? MonthlyKwhAllowance { get; set; }
     public double DailyOperatingHours { get; set; }
     public double? RecordedOperatingHours { get; set; }
     public bool IsOn { get; set; } = true;
