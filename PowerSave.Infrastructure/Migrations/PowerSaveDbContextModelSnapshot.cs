@@ -162,6 +162,13 @@ namespace PowerSave.Infrastructure.Migrations
                     b.Property<Guid>("CategoryId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("Confidence")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)")
+                        .HasDefaultValue("medium");
+
                     b.Property<double>("DefaultDailyHours")
                         .HasColumnType("float");
 
@@ -172,15 +179,34 @@ namespace PowerSave.Infrastructure.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<string>("DeviceCode")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<double>("DutyCycle")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("float")
+                        .HasDefaultValue(1.0);
+
+                    b.Property<string>("GenericId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("IconUrl")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsInverter")
+                        .HasColumnType("bit");
 
                     b.Property<bool>("IsModelSensitive")
                         .HasColumnType("bit");
 
                     b.Property<int>("MaxAllowedQuantity")
                         .HasColumnType("int");
+
+                    b.Property<double?>("MonthlyKwhMedium")
+                        .HasColumnType("float");
 
                     b.Property<string>("NameAr")
                         .IsRequired()
@@ -192,9 +218,23 @@ namespace PowerSave.Infrastructure.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
+                    b.Property<int>("ParetoTier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("Variant")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("default");
+
                     b.HasKey("Id");
 
                     b.HasIndex("CategoryId");
+
+                    b.HasIndex("GenericId");
 
                     b.ToTable("ApplianceCatalogs", (string)null);
                 });
@@ -993,6 +1033,11 @@ namespace PowerSave.Infrastructure.Migrations
                     b.Property<double>("DailyOperatingHours")
                         .HasColumnType("float");
 
+                    b.Property<double>("DutyCycle")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("float")
+                        .HasDefaultValue(1.0);
+
                     b.Property<bool>("IsModelSkipped")
                         .HasColumnType("bit");
 
@@ -1009,6 +1054,14 @@ namespace PowerSave.Infrastructure.Migrations
 
                     b.Property<DateTime>("LastUpdatedAtUtc")
                         .HasColumnType("datetime2");
+
+                    b.Property<double?>("MonthlyKwhAllowance")
+                        .HasColumnType("float");
+
+                    b.Property<int>("ParetoTier")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
 
                     b.Property<double?>("RecordedOperatingHours")
                         .HasColumnType("float");

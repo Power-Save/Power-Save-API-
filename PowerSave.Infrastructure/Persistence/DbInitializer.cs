@@ -118,6 +118,7 @@ public static class DbInitializer
     {
         if (await context.ApplianceCategories.AnyAsync())
         {
+            await GenericDefaultsSeeder.SyncGenericDefaultsAsync(context);
             return;
         }
 
@@ -383,5 +384,6 @@ public static class DbInitializer
         context.ApplianceModels.AddRange(tvModels);
 
         await context.SaveChangesAsync();
+        await GenericDefaultsSeeder.SyncGenericDefaultsAsync(context);
     }
 }

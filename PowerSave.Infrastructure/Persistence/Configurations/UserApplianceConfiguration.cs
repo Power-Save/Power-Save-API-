@@ -22,6 +22,14 @@ public class UserApplianceConfiguration : IEntityTypeConfiguration<UserAppliance
             .HasDefaultValue(true)
             .IsRequired();
 
+        builder.Property(u => u.DutyCycle)
+            .HasDefaultValue(1.0)
+            .IsRequired();
+
+        builder.Property(u => u.ParetoTier)
+            .HasDefaultValue(1)
+            .IsRequired();
+
         builder.HasIndex(u => u.UserId);
         builder.HasIndex(u => u.ApplianceCatalogId);
         builder.HasIndex(u => u.ApplianceModelId);

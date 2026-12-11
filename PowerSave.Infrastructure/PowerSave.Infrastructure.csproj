@@ -26,6 +26,7 @@
 
   <ItemGroup>
     <EmbeddedResource Include="..\appliances_cleaned_v500.xlsx" LogicalName="PowerSave.Infrastructure.Data.appliances_cleaned_v500.xlsx" />
+    <EmbeddedResource Include="..\generic_defaults_v4.csv" LogicalName="PowerSave.Infrastructure.Data.generic_defaults_v4.csv" />
   </ItemGroup>
 
 </Project>

@@ -1,0 +1,45 @@
+﻿generic_id,device_code,tier,variant,is_default_variant,category,is_inverter,sample_count,verified_share,confidence,typical_watts,duty_cycle,kwh_per_hour,monthly_kwh_medium,basis_note
+GEN_FRIDGE_STD,D001,1,default,True,ثلاجة (عادية),False,64,0.0,medium,160.0,0.36,0.0576,,
+GEN_FRIDGE_INV,D001,1,default,True,ثلاجة (إنفرتر),True,80,0.0,medium,160.0,0.28,0.0448,,
+GEN_FREEZER_STD,D002,1,default,True,ديب فريزر (عادي),False,34,0.0,medium,165.0,0.36,0.0594,,
+GEN_FREEZER_INV,D002,1,default,True,ديب فريزر (إنفرتر),True,12,0.0,medium,165.0,0.28,0.0462,,
+GEN_AC_STD,D003,1,default,True,تكييف هواء (عادي),False,70,0.24,medium,1800.0,0.65,1.17,,
+GEN_AC_INV,D003,1,default,True,تكييف هواء (إنفرتر),True,69,0.16,medium,1800.0,0.45,0.81,,
+GEN_CEILING_FAN_STD,D004,1,default,True,مروحة سقف,False,14,0.29,medium,65.0,1.0,0.065,,
+GEN_STAND_FAN_STD,D005,1,default,True,مروحة عمود أو مكتب,False,112,0.05,medium,65.0,1.0,0.065,,
+GEN_TV_STD,D006,1,default,True,تلفزيون عادي (LED/LCD/Smart),False,186,0.01,medium,115.0,1.0,0.115,,
+GEN_CONSOLE_STD,D008,1,default,True,جهاز ألعاب إلكترونية,False,0,0.0,low,160.0,1.0,0.16,,
+GEN_LED_STD,D009,1,default,True,لمبات LED,False,0,0.0,low,12.0,1.0,0.012,,
+GEN_CFL_STD,D010,1,default,True,لمبات موفرة / فلورسنت / نيون,False,0,0.0,low,25.0,1.0,0.025,,
+GEN_WASHER_STD,D011,1,default,True,غسالة ملابس (عادية),False,136,0.01,medium,1000.0,0.7,0.7,,
+GEN_WASHER_INV,D011,1,default,True,غسالة ملابس (إنفرتر),True,74,0.0,medium,1200.0,0.6,0.72,,
+GEN_DISHWASHER_STD,D026,1,default,True,غسالة أطباق (عادية),False,59,0.0,medium,1850.0,0.65,1.2025,,
+GEN_DISHWASHER_INV,D026,1,default,True,غسالة أطباق (إنفرتر),True,16,0.0,medium,1850.0,0.65,1.2025,,
+GEN_HEATER_INSTANT,D027,1,instant,False,سخان مياه فوري,False,10,1.0,medium,9000.0,1.0,9.0,,وسيط المنتجات 7-13.5 ك.و؛ ساعات = وقت استخدام المياه الساخنة فعلياً (دقائق)
+GEN_HEATER_STD,D027,1,storage,True,سخان مياه كهربائي (تانك),False,94,0.69,high,1500.0,0.5,0.75,,التانك 40-80 لتر الأشهر في مصر؛ ساعات = ساعات تشغيل السخان في الكهرباء
+GEN_DISPENSER_STD,D028,1,default,True,مبرد مياه (كولر),False,4,0.0,low,520.0,0.25,0.13,,
+GEN_WATER_PUMP_STD,D030,1,default,True,موتور مياه / مضخة مياه,False,0,0.0,low,750.0,1.0,0.75,,
+GEN_MONITOR_STD,D037,1,default,True,شاشة كمبيوتر,False,0,0.0,low,35.0,1.0,0.035,,
+GEN_ROUTER_STD,D038,1,default,True,راوتر إنترنت,False,0,0.0,low,12.0,1.0,0.012,,
+GEN_LAPTOP_STD,D039,1,default,True,شاحن لابتوب,False,0,0.0,low,65.0,0.7,0.0455,,
+GEN_CRT_TV_STD,D046,1,default,True,تلفزيون قديم (CRT),False,0,0.0,low,140.0,1.0,0.14,,
+GEN_SPACE_HEATER_STD,D047,1,default,True,دفاية كهربائية,False,0,0.0,low,2000.0,0.6,1.2,,كان SPACE_HEATER؛ زيت/فان 1500-2500 وات بترموستات 0.5-0.7
+GEN_DRY_IRON_STD,D013,2,default,True,مكواة جافة,False,7,1.0,medium,1200.0,1.0,1.2,6.7,
+GEN_VACUUM_STD,D014,2,corded,True,مكنسة كهربائية (سلكية),False,114,0.98,high,2000.0,1.0,2.0,7.8,2000 وات × 3.9 س/شهر (≈مرتين أسبوعياً × 27 دقيقة)
+GEN_OVEN_STD,D016,2,default,True,فرن كهربائي,False,0,0.0,low,1800.0,0.8,1.44,14.0,
+GEN_MICROWAVE_STD,D017,2,default,True,ميكروويف,False,33,1.0,high,900.0,1.0,0.9,7.5,
+GEN_KETTLE_STD,D018,2,default,True,غلاية مياه كهربائية (كاتل),False,15,1.0,medium,2200.0,1.0,2.2,17.6,
+GEN_AIR_FRYER_STD,D019,2,default,True,قلاية هوائية (إير فراير),False,0,0.0,low,1700.0,0.85,1.445,10.4,
+GEN_COFFEE_STD,D024,2,default,True,ماكينة قهوة,False,0,0.0,low,1200.0,1.0,1.2,6.0,
+GEN_HAIR_DRYER_STD,D031,2,default,True,مجفف شعر (استشوار),False,0,0.0,low,1800.0,1.0,1.8,5.9,
+GEN_STEAM_IRON_STD,D040,2,default,True,مكواة بخار,False,100,1.0,high,2200.0,1.0,2.2,6.7,
+GEN_STOVE_IGN_STD,D015,3,default,True,بوتاجاز غاز (إشعال ذاتي),False,0,0.0,low,5.0,1.0,0.005,0.3,كان 0.0؛ إشعال بالبطارية≈0 والموديلات الديجيتال 1-2 وات standby
+GEN_BLENDER_STD,D020,3,default,True,خلاط كهربائي,False,0,0.0,low,500.0,1.0,0.5,0.5,
+GEN_HAND_BLENDER_STD,D021,3,default,True,هاند بلندر,False,0,0.0,low,400.0,1.0,0.4,0.5,
+GEN_CHOPPER_STD,D022,3,default,True,كبة / محضرة طعام,False,0,0.0,low,600.0,1.0,0.6,0.5,
+GEN_WATER_FILTER_STD,D029,3,default,True,فلتر مياه,False,0,0.0,low,25.0,1.0,0.025,0.5,
+GEN_HAIR_IRON_STD,D032,3,default,True,مكواة شعر,False,0,0.0,low,50.0,0.7,0.035,0.5,
+GEN_SHAVER_STD,D033,3,default,True,ماكينة حلاقة / تشذيب,False,0,0.0,low,5.0,1.0,0.005,0.5,
+GEN_TOOTHBRUSH_STD,D034,3,default,True,فرشاة أسنان كهربائية,False,0,0.0,low,2.0,1.0,0.002,0.5,
+GEN_EXHAUST_FAN_STD,D041,3,exhaust_fan,True,شفاط حمام / مطبخ (مروحة),False,13,0.0,medium,35.0,1.0,0.035,2.1,Tier 3: 35 وات × 2 ساعة/يوم × 30 = 2.1 ك.و.س/شهر لكل مروحة؛ بدون سؤال المستخدم عن الساعات
+GEN_KITCHEN_HOOD_STD,D041,3,kitchen_hood,False,شفاط بوتاجاز (هود),False,3,0.0,low,150.0,1.0,0.15,9.0,Tier 3: هود 150 وات × 2 ساعة/يوم × 30 = 9.0 ك.و.س/شهر؛ بدون سؤال المستخدم عن الساعات

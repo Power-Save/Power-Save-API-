@@ -48,7 +48,14 @@ public class ApplianceModelService : IApplianceModelService
             IsModelSensitive = a.IsModelSensitive,
             DefaultWattage = a.DefaultWattage,
             DefaultDailyHours = a.DefaultDailyHours,
-            MaxAllowedQuantity = a.MaxAllowedQuantity
+            MaxAllowedQuantity = a.MaxAllowedQuantity,
+            DeviceCode = a.DeviceCode,
+            ParetoTier = a.ParetoTier,
+            Variant = a.Variant,
+            IsInverter = a.IsInverter,
+            DutyCycle = a.DutyCycle,
+            MonthlyKwhMedium = a.MonthlyKwhMedium,
+            Confidence = a.Confidence
         }).ToList();
 
         return Result<IReadOnlyList<ApplianceCatalogResponseDto>>.Success(result);

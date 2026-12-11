@@ -316,9 +316,25 @@ public class DashboardCalculationService : IDashboardCalculationService
                 : (ua.CustomName ?? "جهاز");
 
             var effectiveHours = Math.Clamp((decimal)(ua.RecordedOperatingHours ?? ua.DailyOperatingHours), 0m, 24m);
-            var dailyKwh = ua.IsOn && ua.Wattage > 0 && effectiveHours > 0m
-                ? ((decimal)ua.Wattage * effectiveHours) / 1000m
-                : 0m;
+            var dutyCycle = ua.DutyCycle > 0 ? (decimal)ua.DutyCycle : 1.0m;
+
+            decimal dailyKwh;
+            if (!ua.IsOn)
+            {
+                dailyKwh = 0m;
+            }
+            else if (ua.ParetoTier > 1 && !ua.RecordedOperatingHours.HasValue && ua.MonthlyKwhAllowance is > 0)
+            {
+                dailyKwh = (decimal)ua.MonthlyKwhAllowance.Value / 30.4167m;
+            }
+            else if (ua.Wattage > 0 && effectiveHours > 0m)
+            {
+                dailyKwh = ((decimal)ua.Wattage * dutyCycle * effectiveHours) / 1000m;
+            }
+            else
+            {
+                dailyKwh = 0m;
+            }
 
             metrics.Add(new ApplianceConsumptionMetric(
                 ua.Id,

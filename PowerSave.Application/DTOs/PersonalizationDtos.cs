@@ -117,6 +117,13 @@ public class ApplianceCatalogResponseDto
     public double DefaultWattage { get; set; }
     public double DefaultDailyHours { get; set; }
     public int MaxAllowedQuantity { get; set; }
+    public string? DeviceCode { get; set; }
+    public int ParetoTier { get; set; } = 1;
+    public string Variant { get; set; } = "default";
+    public bool IsInverter { get; set; }
+    public double DutyCycle { get; set; } = 1.0;
+    public double? MonthlyKwhMedium { get; set; }
+    public string Confidence { get; set; } = "medium";
 }
 
 public class ApplianceModelResponseDto

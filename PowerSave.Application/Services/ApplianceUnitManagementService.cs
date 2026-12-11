@@ -59,7 +59,7 @@ public class ApplianceUnitManagementService : IApplianceUnitManagementService
                 {
                     var groupRecordedDaily = list
                         .Where(u => u.IsOn && u.RecordedOperatingHours.HasValue && u.Wattage > 0)
-                        .Sum(u => ((decimal)u.Wattage * (decimal)u.RecordedOperatingHours!.Value) / 1000m);
+                        .Sum(ComputeUnitRecordedDailyKwh);
 
                     share = totalRecordedDailyKwh > 0m
                         ? decimal.Round((groupRecordedDaily / totalRecordedDailyKwh) * 100m, 2, MidpointRounding.AwayFromZero)
@@ -312,7 +312,13 @@ public class ApplianceUnitManagementService : IApplianceUnitManagementService
     {
         return units
             .Where(u => u.IsOn && u.RecordedOperatingHours.HasValue && u.Wattage > 0)
-            .Sum(u => ((decimal)u.Wattage * (decimal)u.RecordedOperatingHours!.Value) / 1000m);
+            .Sum(ComputeUnitRecordedDailyKwh);
+    }
+
+    private static decimal ComputeUnitRecordedDailyKwh(UserAppliance unit)
+    {
+        var dutyCycle = unit.DutyCycle > 0 ? (decimal)unit.DutyCycle : 1.0m;
+        return ((decimal)unit.Wattage * dutyCycle * (decimal)unit.RecordedOperatingHours!.Value) / 1000m;
     }
 
     private async Task<Dictionary<Guid, ApplianceCatalog>> LoadCatalogMapAsync(
@@ -387,7 +393,7 @@ public class ApplianceUnitManagementService : IApplianceUnitManagementService
             }
             else
             {
-                var unitDaily = ((decimal)ua.Wattage * (decimal)ua.RecordedOperatingHours.Value) / 1000m;
+                var unitDaily = ComputeUnitRecordedDailyKwh(ua);
                 sharePct = decimal.Round((unitDaily / totalRecordedDailyKwh) * 100m, 2, MidpointRounding.AwayFromZero);
             }
         }

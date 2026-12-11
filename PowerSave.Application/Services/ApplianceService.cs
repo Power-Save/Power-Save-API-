@@ -54,19 +54,7 @@ public class ApplianceService : IApplianceService
                 DisplayOrder = c.DisplayOrder,
                 Appliances = catalogs
                     .Where(a => a.CategoryId == c.Id)
-                    .Select(a => new ApplianceCatalogResponseDto
-                    {
-                        Id = a.Id,
-                        CategoryId = a.CategoryId,
-                        NameAr = a.NameAr,
-                        NameEn = a.NameEn,
-                        Description = a.Description,
-                        IconUrl = a.IconUrl,
-                        IsModelSensitive = a.IsModelSensitive,
-                        DefaultWattage = a.DefaultWattage,
-                        DefaultDailyHours = a.DefaultDailyHours,
-                        MaxAllowedQuantity = a.MaxAllowedQuantity
-                    }).ToList()
+                    .Select(MapCatalogToDto).ToList()
             }).ToList();
 
         return Result<IReadOnlyList<ApplianceCategoryResponseDto>>.Success(result);
@@ -75,22 +63,31 @@ public class ApplianceService : IApplianceService
     public async Task<Result<IReadOnlyList<ApplianceCatalogResponseDto>>> GetAppliancesByCategoryAsync(Guid categoryId, CancellationToken cancellationToken = default)
     {
         var catalogs = await _unitOfWork.Repository<ApplianceCatalog>().FindAsync(a => a.CategoryId == categoryId, cancellationToken);
-        var result = catalogs.Select(a => new ApplianceCatalogResponseDto
-        {
-            Id = a.Id,
-            CategoryId = a.CategoryId,
-            NameAr = a.NameAr,
-            NameEn = a.NameEn,
-            Description = a.Description,
-            IconUrl = a.IconUrl,
-            IsModelSensitive = a.IsModelSensitive,
-            DefaultWattage = a.DefaultWattage,
-            DefaultDailyHours = a.DefaultDailyHours,
-            MaxAllowedQuantity = a.MaxAllowedQuantity
-        }).ToList();
+        var result = catalogs.Select(MapCatalogToDto).ToList();
 
         return Result<IReadOnlyList<ApplianceCatalogResponseDto>>.Success(result);
     }
+
+    private static ApplianceCatalogResponseDto MapCatalogToDto(ApplianceCatalog a) => new()
+    {
+        Id = a.Id,
+        CategoryId = a.CategoryId,
+        NameAr = a.NameAr,
+        NameEn = a.NameEn,
+        Description = a.Description,
+        IconUrl = a.IconUrl,
+        IsModelSensitive = a.IsModelSensitive,
+        DefaultWattage = a.DefaultWattage,
+        DefaultDailyHours = a.DefaultDailyHours,
+        MaxAllowedQuantity = a.MaxAllowedQuantity,
+        DeviceCode = a.DeviceCode,
+        ParetoTier = a.ParetoTier,
+        Variant = a.Variant,
+        IsInverter = a.IsInverter,
+        DutyCycle = a.DutyCycle,
+        MonthlyKwhMedium = a.MonthlyKwhMedium,
+        Confidence = a.Confidence
+    };
 
     public async Task<Result<IReadOnlyList<UserApplianceResponseDto>>> GetUserAppliancesAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -227,6 +224,9 @@ public class ApplianceService : IApplianceService
                     IsModelSkipped = false,
                     Wattage = wattage,
                     IsWattageEstimated = true,
+                    DutyCycle = catalog?.DutyCycle > 0 ? catalog.DutyCycle : 1.0,
+                    ParetoTier = catalog?.ParetoTier ?? 1,
+                    MonthlyKwhAllowance = catalog?.ParetoTier > 1 ? catalog.MonthlyKwhMedium : null,
                     DailyOperatingHours = suggestedHours,
                     RoomLocation = roomLocation,
                     SequenceNumber = globalSequence++,
