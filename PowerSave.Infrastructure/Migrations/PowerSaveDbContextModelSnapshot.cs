@@ -748,6 +748,80 @@ namespace PowerSave.Infrastructure.Migrations
                     b.ToTable("DeviceCategories", (string)null);
                 });
 
+            modelBuilder.Entity("PowerSave.Domain.Entities.DeviceQuestion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CategoryNameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("DependsOnQuestionKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("DependsOnValue")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("DeviceCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("DeviceNameAr")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<int>("InputType")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OptionsJson")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<string>("QuestionKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("QuestionTextAr")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("QuestionTextEn")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("UnitAr")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("UnitEn")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("VariantsNoteAr")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DeviceCode", "QuestionKey")
+                        .IsUnique();
+
+                    b.ToTable("DeviceQuestions", (string)null);
+                });
+
             modelBuilder.Entity("PowerSave.Domain.Entities.HouseholdProfile", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1063,6 +1137,9 @@ namespace PowerSave.Infrastructure.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(1);
 
+                    b.Property<double?>("QuestionAdjustedDailyKwh")
+                        .HasColumnType("float");
+
                     b.Property<double?>("RecordedOperatingHours")
                         .HasColumnType("float");
 
@@ -1088,6 +1165,41 @@ namespace PowerSave.Infrastructure.Migrations
                     b.HasIndex("UserId");
 
                     b.ToTable("UserAppliances", (string)null);
+                });
+
+            modelBuilder.Entity("PowerSave.Domain.Entities.UserApplianceAnswer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AnswerValue")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("DeviceCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("QuestionKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserApplianceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserApplianceId", "QuestionKey")
+                        .IsUnique();
+
+                    b.ToTable("UserApplianceAnswers", (string)null);
                 });
 
             modelBuilder.Entity("PowerSave.Domain.Entities.UserConsent", b =>
@@ -1420,6 +1532,17 @@ namespace PowerSave.Infrastructure.Migrations
                     b.Navigation("ApplianceModel");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("PowerSave.Domain.Entities.UserApplianceAnswer", b =>
+                {
+                    b.HasOne("PowerSave.Domain.Entities.UserAppliance", "UserAppliance")
+                        .WithMany()
+                        .HasForeignKey("UserApplianceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("UserAppliance");
                 });
 
             modelBuilder.Entity("PowerSave.Domain.Entities.UserConsent", b =>

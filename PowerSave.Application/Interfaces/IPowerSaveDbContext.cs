@@ -25,6 +25,8 @@ public interface IPowerSaveDbContext
     DbSet<DashboardCalculationJob> DashboardCalculationJobs { get; }
     DbSet<DashboardSnapshot> DashboardSnapshots { get; }
     DbSet<UserNotification> UserNotifications { get; }
+    DbSet<DeviceQuestion> DeviceQuestions { get; }
+    DbSet<UserApplianceAnswer> UserApplianceAnswers { get; }
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
     Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default);

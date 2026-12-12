@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<IFamilyMemberService, FamilyMemberService>();
         services.AddScoped<ISettingsService, SettingsService>();
         services.AddScoped<IApplianceUnitManagementService, ApplianceUnitManagementService>();
+        services.AddScoped<IDeviceQuestionService, DeviceQuestionService>();
 
         return services;
     }
