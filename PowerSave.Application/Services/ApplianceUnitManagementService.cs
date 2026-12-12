@@ -189,6 +189,7 @@ public class ApplianceUnitManagementService : IApplianceUnitManagementService
             unit.IsWattageEstimated = false;
             unit.IsModelUnknown = false;
             unit.IsModelSkipped = false;
+            unit.QuestionAdjustedDailyKwh = null;
         }
 
         if (request.IsOn.HasValue)
@@ -199,6 +200,7 @@ public class ApplianceUnitManagementService : IApplianceUnitManagementService
         if (request.RecordedOperatingHours.HasValue)
         {
             unit.RecordedOperatingHours = Math.Round(request.RecordedOperatingHours.Value, 2);
+            unit.QuestionAdjustedDailyKwh = null;
         }
 
         unit.LastUpdatedAtUtc = _dateTimeProvider.UtcNow;

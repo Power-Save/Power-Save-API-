@@ -20,15 +20,18 @@ public class AppliancesController : ControllerBase
     private readonly IApplianceService _applianceService;
     private readonly IApplianceModelService _modelService;
     private readonly IApplianceUnitManagementService _unitManagementService;
+    private readonly IDeviceQuestionService _questionService;
 
     public AppliancesController(
         IApplianceService applianceService,
         IApplianceModelService modelService,
-        IApplianceUnitManagementService unitManagementService)
+        IApplianceUnitManagementService unitManagementService,
+        IDeviceQuestionService questionService)
     {
         _applianceService = applianceService;
         _modelService = modelService;
         _unitManagementService = unitManagementService;
+        _questionService = questionService;
     }
 
     private Guid GetAuthenticatedUserId()
@@ -257,5 +260,59 @@ public class AppliancesController : ControllerBase
         }
 
         return Ok(ApiResponse<DeleteApplianceUnitResponseDto>.Ok(result.Data!, result.Message));
+    }
+
+    /// <summary>
+    /// Retrieve device-specific onboarding/usage questions (optionally filtered by deviceCode, e.g. D003).
+    /// </summary>
+    [HttpGet("questions")]
+    [AllowAnonymous]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<DeviceQuestionsGroupDto>>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetQuestions([FromQuery] string? deviceCode, CancellationToken cancellationToken)
+    {
+        var result = await _questionService.GetQuestionsAsync(deviceCode, cancellationToken);
+        return Ok(ApiResponse<IReadOnlyList<DeviceQuestionsGroupDto>>.Ok(result.Data!));
+    }
+
+    /// <summary>
+    /// Retrieve saved device question answers for a specific appliance unit.
+    /// </summary>
+    [HttpGet("units/{unitId:guid}/answers")]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<UnitAnswerItemDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetUnitAnswers(Guid unitId, CancellationToken cancellationToken)
+    {
+        var result = await _questionService.GetUnitAnswersAsync(User.GetHomeOwnerId(), unitId, cancellationToken);
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
+        }
+
+        return Ok(ApiResponse<IReadOnlyList<UnitAnswerItemDto>>.Ok(result.Data!));
+    }
+
+    /// <summary>
+    /// Save device question answers for a unit and apply temporary kWh consumption adjustments.
+    /// </summary>
+    [HttpPost("units/{unitId:guid}/answers")]
+    [ProducesResponseType(typeof(ApiResponse<SaveUnitAnswersResponseDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SaveUnitAnswers(
+        Guid unitId,
+        [FromBody] SaveUnitAnswersRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _questionService.SaveUnitAnswersAsync(
+            User.GetHomeOwnerId(),
+            unitId,
+            request,
+            cancellationToken);
+
+        if (!result.IsSuccess)
+        {
+            return StatusCode(result.StatusCode, ApiResponse.Fail(result.Message, result.ErrorCode.ToString()));
+        }
+
+        return Ok(ApiResponse<SaveUnitAnswersResponseDto>.Ok(result.Data!, "تم حفظ إجابات الجهاز وتحديث الاستهلاك التقديري بنجاح."));
     }
 }

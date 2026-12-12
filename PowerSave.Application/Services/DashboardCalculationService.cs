@@ -323,6 +323,10 @@ public class DashboardCalculationService : IDashboardCalculationService
             {
                 dailyKwh = 0m;
             }
+            else if (ua.QuestionAdjustedDailyKwh.HasValue)
+            {
+                dailyKwh = Math.Max(0m, (decimal)ua.QuestionAdjustedDailyKwh.Value);
+            }
             else if (ua.ParetoTier > 1 && !ua.RecordedOperatingHours.HasValue && ua.MonthlyKwhAllowance is > 0)
             {
                 dailyKwh = (decimal)ua.MonthlyKwhAllowance.Value / 30.4167m;

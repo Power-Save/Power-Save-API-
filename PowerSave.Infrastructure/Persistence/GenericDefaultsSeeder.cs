@@ -63,6 +63,7 @@ internal static class GenericDefaultsSeeder
             ["GEN_ROUTER_STD"] = new(ApplianceCategoryType.EntertainmentAndScreens, "Internet Router", 24, false, 3),
             ["GEN_LAPTOP_STD"] = new(ApplianceCategoryType.EntertainmentAndScreens, "Laptop Charger", 6, false, 6),
             ["GEN_CRT_TV_STD"] = new(ApplianceCategoryType.EntertainmentAndScreens, "Old CRT TV", 4, false, 3),
+            ["GEN_PC_STD"] = new(ApplianceCategoryType.EntertainmentAndScreens, "Computer PC Setup", 4, false, 4),
             ["GEN_SPACE_HEATER_STD"] = new(ApplianceCategoryType.CoolingAndHeating, "Electric Space Heater", 4, false, 5),
             ["GEN_DRY_IRON_STD"] = new(ApplianceCategoryType.LaundryAndCleaning, "Dry Clothes Iron", 0.5, false, 3),
             ["GEN_VACUUM_STD"] = new(ApplianceCategoryType.LaundryAndCleaning, "Vacuum Cleaner (Corded)", 0.25, true, 3),
@@ -162,6 +163,23 @@ internal static class GenericDefaultsSeeder
                 DutyCycle: dutyCycle,
                 KwhPerHour: kwhPerHour,
                 MonthlyKwhMedium: monthlyKwhMedium));
+        }
+
+        if (!rows.Any(r => r.DeviceCode.Equals("D036", StringComparison.OrdinalIgnoreCase)))
+        {
+            rows.Add(new GenericDefaultRow(
+                GenericId: "GEN_PC_STD",
+                DeviceCode: "D036",
+                ParetoTier: 1,
+                Variant: "default",
+                IsDefaultVariant: true,
+                NameAr: "تجميعة كمبيوتر",
+                IsInverter: false,
+                Confidence: "low",
+                TypicalWatts: 180.0,
+                DutyCycle: 1.0,
+                KwhPerHour: 0.18,
+                MonthlyKwhMedium: null));
         }
 
         return rows;

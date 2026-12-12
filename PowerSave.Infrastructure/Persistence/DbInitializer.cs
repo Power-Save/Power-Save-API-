@@ -116,6 +116,8 @@ public static class DbInitializer
 
     public static async Task SeedPersonalizationCatalogAsync(PowerSaveDbContext context)
     {
+        await DeviceQuestionsSeeder.SyncDeviceQuestionsAsync(context);
+
         if (await context.ApplianceCategories.AnyAsync())
         {
             await GenericDefaultsSeeder.SyncGenericDefaultsAsync(context);
